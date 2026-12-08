@@ -100,7 +100,7 @@ Nuevo en `TODOS.md` al cerrar el plan: Vercel Hobby es solo para uso personal no
 
 - Claves de Pablo: Anthropic (antes de U5), Stripe test (antes de U9), Resend y `CRON_SECRET` (antes de U10). Guía en la conversación del 12/11.
 - Pablo valida el modelo de datos de la sección "Modelo de datos" antes de la primera migración (U2).
-- La confirmación por email de Supabase sin SMTP propio solo llega a miembros del equipo del proyecto y con un máximo de unos 2 emails por hora: los testers se añaden al equipo de Supabase (D34).
+- La confirmación por email de Supabase sin SMTP propio solo llega a miembros del equipo del proyecto y con un máximo de unos 2 emails por hora. Para la beta cerrada no se añaden testers al equipo de Supabase (verían el panel con datos de todos): con `BETA_INVITES` el servidor crea la cuenta ya confirmada solo para los emails invitados, y las altas públicas se desactivan en el panel de Supabase.
 
 ---
 
