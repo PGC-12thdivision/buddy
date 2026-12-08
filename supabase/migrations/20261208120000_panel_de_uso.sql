@@ -1,7 +1,9 @@
 -- Panel de uso para el admin (beta cerrada). Solo cifras de uso agregadas: ningún dato de salud
 -- (ni limitaciones, ni cribado, ni molestias, ni series detenidas, ni check-ins con sus escalas,
 -- ni los contadores diarios de private.daily_counters), ningún email ni user_id en la salida.
--- Las personas salen con un número de orden de alta (P1, P2…), solo para ver la retención.
+-- Las personas salen con un número de orden de alta (P1, P2…), sin fecha, solo para ver la retención.
+-- Con tan pocas personas no se dan cifras de "con plan" ni de planes generados: la diferencia con
+-- las altas incluiría a quien no pasó el cribado.
 -- Lógica en private; envoltorio en public solo para service_role (KTD16). El servidor comprueba
 -- antes que quien pide el panel tiene role = 'admin'.
 
@@ -22,7 +24,7 @@ as $$
     from params p, generate_series(0, (select weeks from params) - 1) as n
   ),
   people as (
-    select a.user_id, row_number() over (order by a.created_at, a.user_id) as n, a.created_at
+    select a.user_id, row_number() over (order by a.created_at, a.user_id) as n
     from public.account_status a
   ),
   ended as (
@@ -39,7 +41,6 @@ as $$
     'generado', now(),
     'cuentas', jsonb_build_object(
       'total', (select count(*) from public.account_status),
-      'con_plan', (select count(distinct user_id) from public.plans where is_active),
       'con_sesion_terminada', (select count(distinct user_id) from ended)
     ),
     'semanas', coalesce((
@@ -59,7 +60,6 @@ as $$
     'personas', coalesce((
       select jsonb_agg(jsonb_build_object(
         'persona', 'P' || p.n,
-        'alta', (p.created_at at time zone 'Europe/Madrid')::date,
         'sesiones_por_semana', (
           select coalesce(jsonb_agg(
             (select count(*) from ended e where e.user_id = p.user_id and e.week_start = w.week_start)
@@ -70,23 +70,24 @@ as $$
       from people p
     ), '[]'::jsonb),
     'embudo', coalesce((
-      -- Solo hitos, sin pasos del wizard: con pocas personas, la diferencia entre pasos de salud
-      -- (limitaciones, seguridad) dejaría deducir quién no pasó el cribado.
+      -- Solo hitos posteriores a tener plan, sin pasos del wizard: con pocas personas, cualquier
+      -- diferencia entre el alta y el plan dejaría deducir quién no pasó el cribado.
       select jsonb_object_agg(x.name, x.personas)
       from (
         select ev.name, count(distinct ev.user_id) as personas
         from public.events ev
-        where ev.name in ('registro', 'plan_generado', 'checkin_hecho')
+        where ev.name = 'checkin_hecho'
         group by ev.name
       ) x
     ), '{}'::jsonb),
     'ia_30_dias', coalesce((
-      select jsonb_agg(jsonb_build_object('tipo', x.kind, 'resultado', x.outcome, 'llamadas', x.calls, 'coste_usd', x.cost) order by x.kind, x.outcome)
+      -- Por resultado, sin separar por tipo: las llamadas de plan solo existen tras pasar el cribado.
+      select jsonb_agg(jsonb_build_object('resultado', x.outcome, 'llamadas', x.calls, 'coste_usd', x.cost) order by x.outcome)
       from (
-        select kind, outcome, count(*) as calls, round(coalesce(sum(cost_usd), 0), 4) as cost
+        select outcome, count(*) as calls, round(coalesce(sum(cost_usd), 0), 4) as cost
         from public.ai_calls
         where created_at >= now() - interval '30 days'
-        group by kind, outcome
+        group by outcome
       ) x
     ), '[]'::jsonb),
     'correo_30_dias', jsonb_build_object(

@@ -7,11 +7,11 @@ const count = z.number().int().nonnegative();
 
 export const usageSchema = z.object({
   generado: z.string(),
-  cuentas: z.object({ total: count, con_plan: count, con_sesion_terminada: count }),
+  cuentas: z.object({ total: count, con_sesion_terminada: count }),
   semanas: z.array(z.object({ semana: z.string(), activos: count, activos_2_o_mas: count, sesiones: count, series: count })),
-  personas: z.array(z.object({ persona: z.string(), alta: z.string(), sesiones_por_semana: z.array(count) })),
+  personas: z.array(z.object({ persona: z.string(), sesiones_por_semana: z.array(count) })),
   embudo: z.record(z.string(), count),
-  ia_30_dias: z.array(z.object({ tipo: z.string(), resultado: z.string(), llamadas: count, coste_usd: z.number().nonnegative() })),
+  ia_30_dias: z.array(z.object({ resultado: z.string(), llamadas: count, coste_usd: z.number().nonnegative() })),
   correo_30_dias: z.object({ enviados: count, fallidos: count }),
 });
 

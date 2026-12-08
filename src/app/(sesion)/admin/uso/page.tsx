@@ -46,7 +46,7 @@ export default async function PanelDeUso() {
       subtitle={`Actualizado: ${new Date(usage.generado).toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}. Sin datos de salud.`}
       heroes={[
         { label: "Cuentas", value: String(usage.cuentas.total) },
-        { label: "Con plan", value: String(usage.cuentas.con_plan) },
+        { label: "Entrenando", value: String(usage.cuentas.con_sesion_terminada) },
       ]}
     >
       <section aria-labelledby="uso-semanas" className="flex flex-col gap-2">
@@ -85,13 +85,12 @@ export default async function PanelDeUso() {
         <h2 id="uso-personas" className="wz-rule-title m-0">
           Sesiones por persona y semana
         </h2>
-        <p className="wz-help m-0">Personas numeradas por orden de alta, sin nombre ni email. La primera columna es esta semana.</p>
+        <p className="wz-help m-0">Personas numeradas por orden de alta, sin nombre, email ni fecha. La primera columna es esta semana.</p>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[14px]">
             <thead>
               <tr className="text-left">
                 <th scope="col">Persona</th>
-                <th scope="col">Alta</th>
                 {weeks.map((w) => (
                   <th key={w.semana} scope="col">
                     {day(w.semana)}
@@ -105,7 +104,6 @@ export default async function PanelDeUso() {
                   <th scope="row" className="py-1 text-left font-bold">
                     {p.persona}
                   </th>
-                  <td>{day(p.alta)}</td>
                   {p.sesiones_por_semana.map((n, i) => (
                     <td key={weeks[i]?.semana ?? i}>{n}</td>
                   ))}
@@ -120,13 +118,13 @@ export default async function PanelDeUso() {
         <h2 id="uso-hitos" className="wz-rule-title m-0">
           Hitos y servicios
         </h2>
-        <p className="m-0">{`Registradas: ${usage.embudo.registro ?? 0}. Con plan generado: ${usage.embudo.plan_generado ?? 0}. Con check-in: ${usage.embudo.checkin_hecho ?? 0}. Con alguna sesión terminada: ${usage.cuentas.con_sesion_terminada}.`}</p>
+        <p className="m-0">{`Con alguna sesión terminada: ${usage.cuentas.con_sesion_terminada}. Con algún check-in: ${usage.embudo.checkin_hecho ?? 0}.`}</p>
         <p className="m-0">{`IA, últimos 30 días: ${usage.ia_30_dias.reduce((n, r) => n + r.llamadas, 0)} llamadas, ${totalAiCost(usage)} $ aproximados.`}</p>
         {usage.ia_30_dias.some((r) => r.resultado !== "ok" && r.resultado !== "pending") ? (
           <p className="m-0">
             {`Llamadas de IA fallidas: ${usage.ia_30_dias
               .filter((r) => r.resultado !== "ok" && r.resultado !== "pending")
-              .map((r) => `${r.tipo} (${r.resultado}): ${r.llamadas}`)
+              .map((r) => `${r.resultado}: ${r.llamadas}`)
               .join(", ")}.`}
           </p>
         ) : null}
