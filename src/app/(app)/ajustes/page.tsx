@@ -1,6 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { ReportProblem } from "@/components/app/report-problem";
 import { AppScreen, Disclaimer } from "@/components/app/screen";
+import { contactEmail } from "@/lib/feedback/mailto";
 import { TextButton, TextLink } from "@/components/wizard/ui";
 import { scheduledCancelDate } from "@/lib/app/billing";
 import { requireAppContext } from "@/lib/app/context";
@@ -49,6 +51,8 @@ export default async function AjustesPage() {
   const equipment = gym.data?.equipment_type_ids.length ?? 0;
   const focus = answers.data ? FOCUS_LABELS[answers.data.focus as WizardAnswers["focus"]] : null;
 
+  const support = contactEmail(process.env);
+  const version = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
   return (
     <AppScreen title="Ajustes">
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
@@ -112,6 +116,12 @@ export default async function AjustesPage() {
             <span className="min-w-0 truncate text-right text-[14px] text-muted-foreground">{email}</span>
           </div>
           <CuentaAcciones />
+          {support ? (
+            <div className="wz-rule-row">
+              <span>¿Algo no funciona?</span>
+              <ReportProblem email={support} version={version} />
+            </div>
+          ) : null}
           <div className="wz-rule-row">
             <TextLink href="/terminos">Términos y aviso médico</TextLink>
           </div>
