@@ -1,3 +1,5 @@
+import { ReportProblem } from "@/components/app/report-problem";
+import { contactEmail } from "@/lib/feedback/mailto";
 import Link from "next/link";
 import { AppScreen, Disclaimer, Heroes, Tag, WeekStrip } from "@/components/app/screen";
 import { StartButton } from "@/components/session/start-button";
@@ -33,6 +35,7 @@ function CheckinRow({ state }: { state: CheckinState }) {
 
 export default async function HoyPage() {
   const { supabase, userId, plan, premium, trialDaysLeft, completedSessions } = await requireAppContext();
+  const support = contactEmail(process.env);
   const next = plan.sessions[completedSessions % plan.sessions.length];
   const exercises = next.slots.filter((s) => s.exerciseId);
   const totalSets = exercises.reduce((sum, s) => sum + (s.sets ?? 0), 0);
@@ -106,6 +109,12 @@ export default async function HoyPage() {
             </Note>
           ) : null}
           {calibration ? <div className="hidden lg:block">{calibrationNote}</div> : null}
+          {support ? (
+            <p className="m-0 text-[14px]">
+              {"¿Algo no funciona? "}
+              <ReportProblem email={support} version={process.env.VERCEL_GIT_COMMIT_SHA ?? "local"} />
+            </p>
+          ) : null}
         </aside>
         <section aria-labelledby="hoy-ejercicios" className="lg:order-1">
           <h2 id="hoy-ejercicios" className="wz-rule-title">
