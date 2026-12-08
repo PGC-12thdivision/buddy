@@ -23,6 +23,7 @@ describe("matcher del proxy", () => {
 
   it("no toca el manifiesto ni los iconos de la app instalable", () => {
     expect(matches("/manifest.webmanifest")).toBe(false);
+    expect(matches("/manifest.webmanifest/otra")).toBe(true);
     expect(matches("/icons/icon-192.png")).toBe(false);
     expect(matches("/apple-icon.png")).toBe(false);
   });
