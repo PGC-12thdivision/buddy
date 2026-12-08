@@ -696,6 +696,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_usage_summary: { Args: { p_weeks?: number }; Returns: Json }
       apply_stripe_event: {
         Args: {
           p_customer_id: string

@@ -16,6 +16,7 @@ import { THEME_COOKIE, THEME_COOKIE_MAX_AGE, THEMES } from "@/lib/theme";
 import { accountProgress, hasActiveConsent, sessionUserId } from "@/lib/wizard/account";
 import { answersSchema, DAYS_OPTIONS, FOCUS_OPTIONS } from "@/lib/wizard/answers";
 import { nextScreenForAccount } from "@/lib/wizard/progress";
+import { parseBetaUntil, trialEndWithBeta } from "@/lib/domain/beta";
 
 // Ajustes (plan.md U11; diseño D15, D26/D43; KTD15–KTD17). Cada acción saca el user_id de los
 // claims, valida la entrada con zod y registra solo códigos fijos. Las limitaciones nunca salen en
@@ -153,7 +154,7 @@ export async function cambiarFocoDias(input: unknown): Promise<FocoDiasResult> {
   const now = new Date();
   const premium = isPremium(
     now,
-    account.data ? new Date(account.data.trial_ends_at) : null,
+    trialEndWithBeta(account.data ? new Date(account.data.trial_ends_at) : null, parseBetaUntil(process.env)),
     account.data?.subscription_status ?? null,
   );
   const status: GenerationStatus = await generateAndSavePlan({

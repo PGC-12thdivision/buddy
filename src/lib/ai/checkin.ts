@@ -67,8 +67,13 @@ Responde solo con el JSON pedido.`;
 export type CheckinScales = { sensacion: number; fatiga: number };
 export type CheckinProfile = { focus: Focus; daysPerWeek: number; minutesPerSession: number; sports: string[] };
 
+// Huecos que ve la IA: solo los que tienen ejercicio, numerados seguidos (1, 2, 3…). Un hueco vacío
+// por una limitación no deja un salto en la numeración del que se pueda deducir (guardarraíl 8).
+// La misma función traduce de vuelta el "hueco" de la respuesta.
+export const promptSlots = (session: BuiltSession) => session.slots.filter((slot) => slot.exerciseId !== null);
+
 // Prompt del usuario: payload de campos permitidos + plan actual. Del plan solo van los huecos con
-// ejercicio (posición, ID y series): ni nombres de sesión, ni huecos vacíos, ni sus motivos.
+// ejercicio (número seguido, ID y series): ni nombres de sesión, ni huecos vacíos, ni sus motivos.
 export function buildCheckinPrompt(
   base: readonly BuiltSession[],
   profile: CheckinProfile,
@@ -89,7 +94,7 @@ export function buildCheckinPrompt(
   });
   const plan = base.map((s, i) => ({
     sesion: i + 1,
-    huecos: s.slots.filter((slot) => slot.exerciseId !== null).map((slot) => ({ hueco: slot.position + 1, ejercicio: slot.exerciseId, series: slot.sets })),
+    huecos: promptSlots(s).map((slot, n) => ({ hueco: n + 1, ejercicio: slot.exerciseId, series: slot.sets })),
   }));
   return `Datos:\n${payload}\n\nPlan actual:\n${JSON.stringify(plan)}`;
 }
@@ -160,7 +165,9 @@ export function applyCheckinOutput(base: readonly BuiltSession[], output: Checki
 
   for (const change of output.cambios) {
     const session = proposed[change.sesion - 1];
-    const slot = session?.slots.find((s) => s.position === change.hueco - 1);
+    // El número de hueco se traduce con el plan que vio la IA (base), no con el que se va modificando.
+    const seen = base[change.sesion - 1] && change.hueco >= 1 ? promptSlots(base[change.sesion - 1])[change.hueco - 1] : undefined;
+    const slot = seen ? session?.slots.find((s) => s.position === seen.position) : undefined;
     if (!session || !slot || slot.exerciseId === null) return fail("hueco_inexistente");
     const key = `${change.sesion - 1}:${slot.position}`;
     if (coach.has(key)) return fail("cambio_repetido");

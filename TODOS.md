@@ -33,9 +33,9 @@ Trabajo aplazado con su contexto, para retomarlo tras la entrega del bootcamp (c
 
 ## Aplazado en la U7 (18/11/2026)
 
-### Retirar el consentimiento debe borrar `discomfort_marks` y `health_profile` (bloqueante para producción)
-- **Qué:** la acción de retirar el consentimiento (U11) tiene que borrar las marcas de Molestia y el perfil de salud. La fila neutra "detenida" de `set_logs` se queda: no es dato de salud y evita subir carga sobre un ejercicio parado (D65).
-- **Por qué:** guardarraíl 8. Hoy no existe el flujo de retirar el consentimiento.
+### Retirar el consentimiento: datos que quedan (antes de producción)
+- **Hecho:** retirar el consentimiento desde Ajustes ya borra `health_profile`, `discomfort_marks` y `checkins` (`src/app/actions/account.ts`).
+- **Qué falta:** revisar lo que se puede deducir de lo que queda (motivos de huecos del plan refiltrado) y hacer el borrado también en la base de datos, no solo en la acción.
 
 ### Hoja "Editar serie" al tocar un segmento (diseño D8)
 - **Qué:** en la U7 se puede deshacer una serie, pero no editarla tocando su segmento. La acción `editarSerie` ya existe; falta la hoja.
@@ -47,8 +47,8 @@ Trabajo aplazado con su contexto, para retomarlo tras la entrega del bootcamp (c
 ### Variedad al rellenar huecos
 - **Qué:** las tres sesiones del plan de prueba empiezan por "Gemelo en máquina" (auditoría P3.6). Conviene ordenar los huecos para que un compuesto vaya antes que un aislamiento.
 
-### Aviso de seguridad de Next.js
-- **Qué:** al arrancar `npm run dev`, Next 16.4.3 avisa de una vulnerabilidad conocida y recomienda actualizar. No se ha tocado la versión: revisarlo y actualizar en una rama propia, con build y tests.
+### Versión de Next.js
+- **Qué:** mantener Next en la última versión de parche de la línea 16.5.x (16.5.1 desde el 08/12/2026) y subir el parche en una rama propia, con build y tests, cuando salga uno nuevo.
 
 ## Aplazado en el debate de etiquetas (20/11/2026)
 

@@ -47,14 +47,16 @@ export function ConsentimientoForm() {
       <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[15px]">
         <li>
           <b>Qué datos:</b> las zonas que te limitan y si puedes entrenar sin supervisión (8 preguntas de seguridad). Del cuestionario solo
-          guardamos el resultado, no tus respuestas.
+          guardamos el resultado, no tus respuestas. Después, también las veces que marques «Molestia» en una sesión y, si usas el
+          coach, cómo te has sentido y tu fatiga de la semana.
         </li>
         <li>
           <b>Para qué:</b> generar y ajustar tu plan para que no incluya ejercicios que carguen esas zonas.
         </li>
         <li>
-          <b>Quién los trata:</b> tu plan lo prepara la IA de Anthropic, fuera de la UE, pero tus datos de salud nunca se le envían: los
-          aplicamos nosotros después.
+          <b>Quién los trata:</b> tu plan lo prepara la IA de Anthropic, fuera de la UE. Tus limitaciones, tus molestias y el
+          cuestionario nunca se le envían: los aplicamos nosotros después. Si usas el coach semanal, sí se le envían tus dos
+          respuestas de esa semana (sensación y fatiga, del 1 al 5).
         </li>
         <li>
           <b>Cómo retirarlo:</b> cuando quieras, en Ajustes. Al retirarlo borramos tus datos de salud.
@@ -62,7 +64,8 @@ export function ConsentimientoForm() {
       </ul>
       <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-3 border-y-2 border-foreground py-3 text-[15px] font-bold">
         <input type="checkbox" className="wz-check mt-0.5" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
-        Acepto que BUDDY trate mis limitaciones y el resultado del cuestionario de seguridad para generar y ajustar mi plan.
+        Acepto que BUDDY trate mis datos de salud (limitaciones, resultado del cuestionario de seguridad, molestias y, si uso el
+        coach, mis respuestas de la semana) para generar y ajustar mi plan.
       </label>
       {failed ? (
         <Note tone="danger" role="alert">

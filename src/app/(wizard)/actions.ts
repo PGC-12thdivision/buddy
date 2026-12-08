@@ -12,6 +12,8 @@ import { getStripe } from "@/lib/stripe";
 import { logError } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { isInvited, parseInvites } from "@/lib/auth/invites";
+import type { Session, User } from "@supabase/supabase-js";
 import { accountProgress, hasActiveConsent, sessionUserId } from "@/lib/wizard/account";
 import { answersSchema, type WizardAnswers } from "@/lib/wizard/answers";
 import { wizardEventSchema } from "@/lib/wizard/events";
@@ -24,6 +26,7 @@ import { CONSENT_VERSION, SCREENING_VERSION } from "@/lib/wizard/versions";
 // - Datos de salud (limitaciones y cribado) solo con consentimiento vigente; del cribado se
 //   guarda el resultado, nunca las respuestas.
 
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
 type Fail<E extends string = string> = { ok: false; error: E };
 const NO_SESSION = { ok: false, error: "sin_sesion" } as const;
 const INVALID = { ok: false, error: "no_valido" } as const;
@@ -79,6 +82,56 @@ function eventTime(at: string, now: Date): string {
   return time > now.getTime() || time < tooOld ? now.toISOString() : new Date(time).toISOString();
 }
 
+type Created =
+  | { ok: true; user: User | null; session: Session | null }
+  | Extract<RegistroResult, { ok: false }>;
+
+// Misma respuesta sin invitación y con cuenta ya creada: no revela qué emails están invitados (KTD15).
+const NO_INVITADO =
+  "No hemos podido crear la cuenta. BUDDY está en beta cerrada: usa el mismo email de tu invitación o, si ya tienes cuenta, entra con «Ya tengo cuenta».";
+
+// Registro abierto: Supabase envía el email de confirmación. Con "Confirm email" desactivado,
+// devuelve ya la sesión. user null = email ya registrado (misma respuesta, nada se escribe; KTD15).
+async function signUpWithEmail(supabase: ServerClient, email: string, password: string): Promise<Created> {
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: await confirmRedirect() } });
+  if (error) {
+    logError("registro", error);
+    if (error.code === "weak_password") return { ok: false, errors: { password: "Elige una contraseña más difícil de adivinar." } };
+    if (error.code === "email_address_invalid") return { ok: false, errors: { email: REGISTRO_MESSAGES.email } };
+    if (error.code === "user_already_exists") return { ok: true, user: null, session: null };
+    if (error.code?.startsWith("over_")) {
+      return { ok: false, errors: { form: "Demasiados intentos seguidos. Prueba de nuevo dentro de un rato." } };
+    }
+    return { ok: false, errors: { form: GENERIC_ERROR } };
+  }
+  const user = data.user;
+  if (!user || !user.identities || user.identities.length === 0) return { ok: true, user: null, session: null };
+  return { ok: true, user, session: data.session };
+}
+
+// Beta cerrada (BETA_INVITES): el servidor crea la cuenta ya confirmada, sin enviar correo, solo
+// para emails invitados, y abre la sesión. Requiere desactivar las altas públicas en Supabase
+// (Authentication → Sign In / Providers → Allow new users to sign up) para cerrar también la API.
+async function createInvitedAccount(
+  supabase: ServerClient,
+  invites: ReadonlySet<string>,
+  email: string,
+  password: string,
+): Promise<Created> {
+  if (!isInvited(invites, email)) return { ok: false, errors: { form: NO_INVITADO } };
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) {
+    if (error) logError("registro_invitacion", error);
+    if (error?.code === "email_exists" || error?.code === "user_already_exists") return { ok: false, errors: { form: NO_INVITADO } };
+    if (error?.code === "weak_password") return { ok: false, errors: { password: "Elige una contraseña más difícil de adivinar." } };
+    return { ok: false, errors: { form: GENERIC_ERROR } };
+  }
+  const { data: signed, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+  if (signInError) logError("registro_invitacion_entrar", signInError);
+  return { ok: true, user: data.user, session: signed?.session ?? null };
+}
+
 export async function registrarse(input: unknown): Promise<RegistroResult> {
   const parsed = registroSchema.safeParse(input);
   if (!parsed.success) {
@@ -94,24 +147,13 @@ export async function registrarse(input: unknown): Promise<RegistroResult> {
   if (!(await answersMatchCatalog(answers))) return { ok: false, errors: { form: GENERIC_ERROR } };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: await confirmRedirect() } });
-  if (error) {
-    logError("registro", error);
-    if (error.code === "weak_password") return { ok: false, errors: { password: "Elige una contraseña más difícil de adivinar." } };
-    if (error.code === "email_address_invalid") return { ok: false, errors: { email: REGISTRO_MESSAGES.email } };
-    if (error.code === "user_already_exists") return { ok: true };
-    if (error.code?.startsWith("over_")) {
-      return { ok: false, errors: { form: "Demasiados intentos seguidos. Prueba de nuevo dentro de un rato." } };
-    }
-    return { ok: false, errors: { form: GENERIC_ERROR } };
-  }
+  const invites = parseInvites(process.env);
+  const created = invites ? await createInvitedAccount(supabase, invites, email, password) : await signUpWithEmail(supabase, email, password);
+  if (!created.ok) return created;
+  if (!created.user) return { ok: true };
+  const { user, session } = created;
 
-  // Email ya registrado: Supabase devuelve un usuario sin identidades. Misma respuesta y nada se
-  // escribe (KTD15).
-  const user = data.user;
-  if (!user || !user.identities || user.identities.length === 0) return { ok: true };
-
-  // El user_id sale solo de signUp. Inserciones puras: nunca sobrescriben una cuenta existente.
+  // El user_id sale solo de signUp o de createUser. Inserciones puras: nunca sobrescriben una cuenta existente.
   const admin = createAdminClient();
   const now = new Date();
   const writes = await Promise.all([
@@ -136,10 +178,12 @@ export async function registrarse(input: unknown): Promise<RegistroResult> {
   // La cuenta ya existe: un fallo aquí no se le muestra; el resumen detecta respuestas que falten.
   for (const write of writes) if (write.error) logError("registro_guardar", write.error);
   // Sin confirmación de email, signUp ya devuelve sesión: misma bienvenida que tras confirmar.
-  if (data.session) {
+  if (session) {
     scheduleWelcome(user.id);
     return { ok: true, next: nextScreenForAccount(await accountProgress(supabase, user.id)) };
   }
+  // Beta cerrada: la cuenta ya está confirmada y no hay correo que revisar.
+  if (invites) return { ok: false, errors: { form: "Tu cuenta está creada. Entra con «Ya tengo cuenta»." } };
   return { ok: true };
 }
 

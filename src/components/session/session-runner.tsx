@@ -92,6 +92,7 @@ function SetGrid({ rows, noun, onEdit }: { rows: SetRow[]; noun: "Serie" | "Prue
             <div className="ss-setcell" data-state={row.state} aria-label={setRowLabel(row, noun)} role="group">
               <span className="ss-setcell-top">{`${noun} ${row.n}`}</span>
               <b>{row.state === "ahora" ? "Ahora" : "Pendiente"}</b>
+              {row.last ? <span className="ss-setcell-last">{`Última: ${formatKg(row.last.weightKg)} kg × ${row.last.reps}`}</span> : null}
             </div>
           )}
         </li>
@@ -259,17 +260,24 @@ export function SessionRunner({ data }: { data: SessionData }) {
     setNow(clock());
     const n = doneCount + 1;
     const exerciseDone = n >= current.sets;
-    // Última serie de la sesión: se espera al guardado antes de cerrarla (revisión de código).
-    if (exerciseDone && queue.length === 1) {
+    // Última serie del ejercicio: se espera al guardado antes de pasar al siguiente. Si falla, se
+    // queda en este ejercicio con el aviso y la serie se puede repetir: nunca se pierde una serie
+    // al cambiar de ejercicio (revisión de código; auditoría de la beta).
+    if (exerciseDone) {
       setBusy(true);
       const res = await saveOne(set);
       setBusy(false);
-      if (res) advance([], true);
+      if (!res) return;
+      if (queue.length === 1) {
+        advance([], true);
+        return;
+      }
+      setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
+      advance(queue.slice(1), true);
       return;
     }
     setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
-    if (exerciseDone) advance(queue.slice(1), true);
-    else setPop({ title: `Serie ${n} hecha`, sub: `A por la ${n + 1}`, key: clock() });
+    setPop({ title: `Serie ${n} hecha`, sub: `A por la ${n + 1}`, key: clock() });
     await saveOne(set);
   };
 
@@ -924,7 +932,7 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <span>{`Serie ${Math.min(n, current.sets)} de ${current.sets}`}</span>
           <HowToRow view={current} compact onOpen={() => setSheet("tecnica")} />
         </div>
-        <SetGrid rows={setRows(ownSets, current.sets, null)} noun="Serie" onEdit={openEdit} />
+        <SetGrid rows={setRows(ownSets, current.sets, null, current.lastTime)} noun="Serie" onEdit={openEdit} />
         <p className="ss-guide">
           <b>{`${current.sets} series de ${current.repMin} a ${current.repMax} repeticiones`}</b>{` con ${formatKg(current.loadKg)} kg. Para cuando aún te queden 2 o 3.`}
         </p>
@@ -977,8 +985,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
       <div className="wz-foot wz-pad">
         {toastEl}
         {toast ? null : dock}
-        <button type="button" className="wz-cta" onClick={setDone} disabled={busy}>
-          Serie hecha
+        <button type="button" className="wz-cta" onClick={setDone} disabled={busy} aria-busy={busy}>
+          {busy ? "Guardando…" : "Serie hecha"}
         </button>
       </div>
       {overlays}
