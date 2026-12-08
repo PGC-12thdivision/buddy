@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AppScreen, Disclaimer, Tag } from "@/components/app/screen";
+import { ExerciseFigure } from "@/components/session/exercise-figure";
+import { DRAWINGS } from "@/lib/app/exercise-drawings";
 import { StartButton } from "@/components/session/start-button";
 import { Note } from "@/components/wizard/ui";
 import { FOCUS_TEXT, planTitle, requireAppContext } from "@/lib/app/context";
@@ -15,7 +17,19 @@ type AppContext = Awaited<ReturnType<typeof requireAppContext>>;
 
 // Exclusiones visibles (dictamen del 20/11): el hueco por limitación nombra la zona que marcó el usuario
 // (solo en su pantalla, calculado al vuelo; holeReason guardado sigue siendo un motivo cerrado).
-function SlotRow({ slot, index, hole, badge }: { slot: ActiveSlot; index: number; hole: string; badge: string | null }) {
+function SlotRow({
+  slot,
+  index,
+  hole,
+  badge,
+  technique,
+}: {
+  slot: ActiveSlot;
+  index: number;
+  hole: string;
+  badge: string | null;
+  technique: string | null;
+}) {
   if (!slot.exerciseId) {
     const why = slot.gapReason === "sin_alternativa_limitacion" ? hole : `Tu gimnasio no tiene equipo para ${REGION_TEXT[slot.region] ?? "este hueco"}.`;
     return (
@@ -30,19 +44,31 @@ function SlotRow({ slot, index, hole, badge }: { slot: ActiveSlot; index: number
       </li>
     );
   }
+  // "Cómo se hace" plegable bajo cada ejercicio: el mismo dibujo y la técnica que en la sesión.
   return (
-    <li className="wz-num-row">
-      <span className="wz-num" aria-hidden="true">
-        {String(index + 1).padStart(2, "0")}
-      </span>
-      <span className="min-w-0">
-        <span className="font-bold">{slot.exerciseName}</span>
-        {badge ? <span className="block text-[13px] font-normal text-muted-foreground">{badge}</span> : null}
-      </span>
-      <span className="wz-num-val">
-        <b>{`${slot.sets} series`}</b>
-        <span>{`${slot.repMin} a ${slot.repMax} reps`}</span>
-      </span>
+    <li className="border-b border-muted-foreground">
+      <div className="wz-num-row border-b-0">
+        <span className="wz-num" aria-hidden="true">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <span className="min-w-0">
+          <span className="font-bold">{slot.exerciseName}</span>
+          {badge ? <span className="block text-[13px] font-normal text-muted-foreground">{badge}</span> : null}
+        </span>
+        <span className="wz-num-val">
+          <b>{`${slot.sets} series`}</b>
+          <span>{`${slot.repMin} a ${slot.repMax} reps`}</span>
+        </span>
+      </div>
+      {DRAWINGS[slot.exerciseId] || technique ? (
+        <details className="pb-2">
+          <summary className="wz-link flex min-h-11 cursor-pointer items-center text-[14px]">Cómo se hace</summary>
+          <div className="flex flex-col gap-2 pt-1">
+            <ExerciseFigure exerciseId={slot.exerciseId} name={slot.exerciseName ?? ""} />
+            {technique ? <p className="ss-guide m-0">{technique}</p> : null}
+          </div>
+        </details>
+      ) : null}
     </li>
   );
 }
@@ -110,6 +136,7 @@ export default async function PlanPage() {
                   index={i}
                   hole={holeText(slot.region, catalog, equipmentIds, limitations)}
                   badge={slot.exerciseId && byId.has(slot.exerciseId) ? lightBadge(byId.get(slot.exerciseId)!, limitations) : null}
+                  technique={slot.exerciseId ? (byId.get(slot.exerciseId)?.technique ?? null) : null}
                 />
               ))}
             </ol>

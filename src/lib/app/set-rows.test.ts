@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calibrationAnswer, setRowLabel, setRows } from "./set-rows";
+import { calibrationAnswer, lastMarks, setRowLabel, setRows } from "./set-rows";
 
 const set = (setIndex: number, weightKg: number, reps: number, rir: number | null = null, status: "hecha" | "saltada" | "detenida" = "hecha") => ({
   id: `s${setIndex}`,
@@ -47,5 +47,35 @@ describe("lista de series", () => {
     expect(setRowLabel(now, "Serie")).toBe("Serie 2: la que toca ahora");
     const [test] = setRows([set(1, 20, 10, 2)], 3, { targetReps: 10 });
     expect(setRowLabel(test, "Prueba")).toBe("Prueba 1: 20 kg, 10 repeticiones, quedaban 2, hecha. Tocar para corregirla");
+  });
+});
+
+describe("última marca", () => {
+  const log = (sessionId: string, setIndex: number, weightKg: number, reps: number, status: "hecha" | "saltada" | "detenida" = "hecha") => ({
+    sessionId,
+    exerciseId: "prensa",
+    setIndex,
+    weightKg,
+    reps,
+    status,
+  });
+
+  it("toma las series hechas de la sesión anterior más reciente, en orden", () => {
+    const sets = [log("s1", 1, 40, 12), log("s2", 2, 50, 9), log("s2", 1, 50, 10), log("s2", 3, 0, 0, "saltada"), log("hoy", 1, 55, 8)];
+    expect(lastMarks(sets, "prensa", "hoy")).toEqual([
+      { weightKg: 50, reps: 10 },
+      { weightKg: 50, reps: 9 },
+    ]);
+  });
+
+  it("sin sesiones anteriores no hay marca", () => {
+    expect(lastMarks([log("hoy", 1, 40, 10)], "prensa", "hoy")).toEqual([]);
+  });
+
+  it("se muestra en la serie que toca y en las pendientes, y el lector la lee", () => {
+    const rows = setRows([], 3, null, [{ weightKg: 50, reps: 10 }, { weightKg: 50, reps: 9 }]);
+    expect(rows[0]).toEqual({ n: 1, state: "ahora", last: { weightKg: 50, reps: 10 } });
+    expect(rows[2]).toEqual({ n: 3, state: "pendiente" });
+    expect(setRowLabel(rows[0], "Serie")).toBe("Serie 1: la que toca ahora. La última vez, 50 kg, 10 repeticiones");
   });
 });
