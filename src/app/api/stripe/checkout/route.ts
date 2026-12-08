@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ensureStripeCustomer, isSameOrigin } from "@/lib/app/billing";
+import { isBetaOpen, parseBetaUntil } from "@/lib/domain/beta";
 import { isPayingStatus } from "@/lib/domain/premium";
 import { safeReturnPath } from "@/lib/domain/subscription";
 import { logError } from "@/lib/log";
@@ -16,6 +17,8 @@ const to = (path: string, request: Request) => NextResponse.redirect(new URL(pat
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return new Response(null, { status: 403 });
+  // Beta cerrada: el pago no se ofrece.
+  if (isBetaOpen(new Date(), parseBetaUntil(process.env))) return to("/premium", request);
 
   const supabase = await createClient();
   const userId = await sessionUserId(supabase);

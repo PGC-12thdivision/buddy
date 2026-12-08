@@ -34,7 +34,7 @@ const formatDay = (date: Date) =>
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default async function AjustesPage() {
-  const { supabase, userId, premium, paying, hasStripeCustomer, stripeCustomerId, trialDaysLeft } = await requireAppContext();
+  const { supabase, userId, premium, betaOpen, paying, hasStripeCustomer, stripeCustomerId, trialDaysLeft } = await requireAppContext();
   const [claims, health, gym, answers, settings, cancelsOn] = await Promise.all([
     supabase.auth.getClaims(),
     supabase.from("health_profile").select("limitations").eq("user_id", userId).maybeSingle(),
@@ -81,7 +81,9 @@ export default async function AjustesPage() {
           <div className="wz-rule-row">
             <span>Estado</span>
             <span className="wz-rule-value font-bold">
-              {premium && trialDaysLeft !== null
+              {betaOpen && !paying
+                ? "Premium abierto durante la beta"
+                : premium && trialDaysLeft !== null
                 ? `Prueba premium, ${trialDaysLeft} días`
                 : premium && cancelsOn
                   ? `Premium hasta el ${formatDay(cancelsOn)}`
@@ -95,7 +97,7 @@ export default async function AjustesPage() {
             <form action="/api/stripe/portal" method="post" className="wz-rule-row">
               <TextButton type="submit">Gestionar</TextButton>
             </form>
-          ) : (
+          ) : betaOpen ? null : (
             <form action="/api/stripe/checkout" method="post" className="wz-rule-row">
               <input type="hidden" name="volver" value="/ajustes" />
               <TextButton type="submit">Hazte premium</TextButton>

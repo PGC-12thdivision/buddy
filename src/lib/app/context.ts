@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { isBetaOpen, parseBetaUntil, trialEndWithBeta } from "@/lib/domain/beta";
 import { isPayingStatus, isPremium } from "@/lib/domain/premium";
 import { createClient } from "@/lib/supabase/server";
 import { accountProgress, sessionUserId } from "@/lib/wizard/account";
@@ -30,16 +31,19 @@ export async function requireAppContext() {
   const activePlan = healed ? ((await loadActivePlan(supabase, userId, plan.id)) ?? plan) : plan;
 
   const now = new Date();
-  const trialEnd = account.data ? new Date(account.data.trial_ends_at) : null;
+  const betaUntil = parseBetaUntil(process.env);
+  // Beta cerrada: premium abierto para todos, sin cuenta atrás ni pago a la vista.
+  const betaOpen = isBetaOpen(now, betaUntil);
+  const trialEnd = trialEndWithBeta(account.data ? new Date(account.data.trial_ends_at) : null, betaUntil);
   const subscription = account.data?.subscription_status ?? null;
   const premium = isPremium(now, trialEnd, subscription);
   const paying = isPayingStatus(subscription);
   const hasStripeCustomer = Boolean(account.data?.stripe_customer_id);
-  const trialDaysLeft = !paying && trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / DAY_MS)) : null;
+  const trialDaysLeft = !paying && !betaOpen && trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / DAY_MS)) : null;
 
   const stripeCustomerId = account.data?.stripe_customer_id ?? null;
 
-  return { supabase, userId, plan: activePlan, premium, paying, hasStripeCustomer, stripeCustomerId, trialDaysLeft, completedSessions: sessions.count ?? 0 };
+  return { supabase, userId, plan: activePlan, premium, paying, betaOpen, hasStripeCustomer, stripeCustomerId, trialDaysLeft, completedSessions: sessions.count ?? 0 };
 }
 
 export const FOCUS_TEXT: Record<string, string> = {

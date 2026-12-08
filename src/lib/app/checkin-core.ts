@@ -20,6 +20,7 @@ import { logError } from "@/lib/log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { hasActiveConsent } from "@/lib/wizard/account";
+import { parseBetaUntil, trialEndWithBeta } from "@/lib/domain/beta";
 import { loadActivePlan, type ActivePlan } from "./active-plan";
 import { activeToBuilt, savePlanPayload } from "./refilter-core";
 
@@ -110,7 +111,7 @@ async function loadInputs(supabase: Client, userId: string, now: Date): Promise<
   if (!plan || !answers.data || !gym.data) return { ok: false, error: "incompleto" };
   const equipmentIds = sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]);
   if (equipmentIds.length === 0) return { ok: false, error: "incompleto" };
-  const trialEnd = account.data ? new Date(account.data.trial_ends_at) : null;
+  const trialEnd = trialEndWithBeta(account.data ? new Date(account.data.trial_ends_at) : null, parseBetaUntil(process.env));
   return {
     ok: true,
     inputs: {
