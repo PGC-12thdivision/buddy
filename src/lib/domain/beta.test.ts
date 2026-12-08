@@ -8,6 +8,7 @@ describe("parseBetaUntil", () => {
     expect(parseBetaUntil({ BETA_PREMIUM_UNTIL: "" })).toBeNull();
     expect(parseBetaUntil({ BETA_PREMIUM_UNTIL: "15/01/2027" })).toBeNull();
     expect(parseBetaUntil({ BETA_PREMIUM_UNTIL: "2027-13-45" })).toBeNull();
+    expect(parseBetaUntil({ BETA_PREMIUM_UNTIL: "2027-02-30" })).toBeNull();
   });
 
   it("incluye el día entero en hora de Madrid", () => {

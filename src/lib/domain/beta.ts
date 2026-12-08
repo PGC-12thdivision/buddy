@@ -12,8 +12,10 @@ export function parseBetaUntil(source: Source): Date | null {
   const raw = source.BETA_PREMIUM_UNTIL?.trim();
   if (!raw || !DATE.test(raw)) return null;
   // Final del día en Madrid (UTC+1 en invierno; en verano se alarga una hora, sin efecto práctico).
-  const end = new Date(`${raw}T23:59:59+01:00`);
-  return Number.isNaN(end.getTime()) ? null : end;
+  // Una fecha imposible (2027-02-30) no se corre al mes siguiente: no hay beta.
+  const day = new Date(`${raw}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw) return null;
+  return new Date(`${raw}T23:59:59+01:00`);
 }
 
 export const isBetaOpen = (now: Date, betaUntil: Date | null): boolean =>
