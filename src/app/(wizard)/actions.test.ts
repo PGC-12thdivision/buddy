@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Clientes de Supabase falsos: registran cada operación para comprobar qué se escribe y con qué
 // user_id. Sin red.
@@ -68,7 +68,7 @@ function setup({ userId = null as string | null, serverResponses = {}, adminResp
       "activity_types.select": { data: [{ id: "padel" }, { id: "correr" }] },
       ...adminResponses,
     }),
-    { auth: { admin: { deleteUser: vi.fn(async () => ({ error: null })) } } },
+    { auth: { admin: { deleteUser: vi.fn(async () => ({ error: null })), createUser: vi.fn() } } },
   );
 }
 
@@ -185,6 +185,49 @@ describe("registro", () => {
     expect(await actions.registrarse(registro({ answers: { ...answers, limitations: ["rodilla"] } }))).toEqual({ ok: true });
     expect(writesTo(admin, "onboarding_answers")).toHaveLength(1);
     expect(JSON.stringify(admin.ops)).not.toContain("rodilla");
+  });
+});
+
+describe("registro en beta cerrada (BETA_INVITES)", () => {
+  beforeEach(() => {
+    vi.stubEnv("BETA_INVITES", "invitada@example.com, Otro@Example.com");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("un email sin invitación no crea cuenta ni llama a Supabase Auth", async () => {
+    const result = await actions.registrarse(registro({ email: "persona@example.com" }));
+    expect(result).toEqual({ ok: false, errors: { form: expect.stringContaining("invitación") } });
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(server.auth.signUp).not.toHaveBeenCalled();
+    expect(admin.ops.filter((o) => o.op !== "select")).toEqual([]);
+  });
+
+  it("un invitado obtiene la cuenta confirmada sin correo, con sesión, y sigue al consentimiento", async () => {
+    setup({ serverResponses: { "consents.select": { data: [] } } });
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: "invitada" } }, error: null });
+    server.auth.signInWithPassword.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
+    scheduleWelcome.mockClear();
+    const result = await actions.registrarse(registro({ email: "OTRO@example.com" }));
+    expect(admin.auth.admin.createUser).toHaveBeenCalledWith({ email: "OTRO@example.com", password: "una-clave-larga", email_confirm: true });
+    expect(server.auth.signUp).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, next: "/consentimiento" });
+    expect(writesTo(admin, "onboarding_answers")[0]).toMatchObject({ payload: { user_id: "invitada" } });
+    expect(scheduleWelcome).toHaveBeenCalledWith("invitada");
+  });
+
+  it("si el invitado ya tiene cuenta, responde lo mismo que sin invitación y no escribe nada", async () => {
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: null }, error: { code: "email_exists", message: "x" } });
+    const result = await actions.registrarse(registro({ email: "invitada@example.com" }));
+    const notInvited = await actions.registrarse(registro({ email: "persona@example.com" }));
+    expect(result).toEqual(notInvited);
+    expect(admin.ops.filter((o) => o.op !== "select")).toEqual([]);
+  });
+
+  it("si no se puede abrir la sesión, la cuenta queda creada y se le pide entrar", async () => {
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: "invitada" } }, error: null });
+    server.auth.signInWithPassword.mockResolvedValue({ data: { session: null }, error: { code: "x", message: "y" } });
+    const result = await actions.registrarse(registro({ email: "invitada@example.com" }));
+    expect(result).toEqual({ ok: false, errors: { form: expect.stringContaining("Ya tengo cuenta") } });
   });
 });
 
