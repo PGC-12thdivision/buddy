@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <div className="wz-frame">
       <div className="wz-column">
-        <header className="wz-band wz-pad py-8" data-sober="" aria-label="Marcador">
+        <header className="wz-band wz-pad pt-[calc(2rem+env(safe-area-inset-top))] pb-8" data-sober="" aria-label="Marcador">
           <span className="wz-tag mb-3">Game over</span>
           <h1 className="wz-title">Esta pantalla no existe</h1>
           <p className="wz-subtitle">O todavía no la hemos construido.</p>

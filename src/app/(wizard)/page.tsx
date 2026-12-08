@@ -16,7 +16,7 @@ export default async function Bienvenida() {
     <>
       <StepView step="bienvenida" />
       <header
-        className="wz-band wz-pad relative flex flex-1 flex-col justify-center overflow-hidden py-10"
+        className="wz-band wz-pad relative flex flex-1 flex-col justify-center overflow-hidden pt-[calc(2.5rem+env(safe-area-inset-top))] pb-10"
         aria-label="Marcador"
       >
         <span className="wz-tag mb-5 self-start">Nivel 1</span>
