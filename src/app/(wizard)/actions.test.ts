@@ -196,7 +196,7 @@ describe("registro en beta cerrada (BETA_INVITES)", () => {
 
   it("un email sin invitación no crea cuenta ni llama a Supabase Auth", async () => {
     const result = await actions.registrarse(registro({ email: "persona@example.com" }));
-    expect(result).toEqual({ ok: false, errors: { email: expect.stringContaining("invitación") } });
+    expect(result).toEqual({ ok: false, errors: { form: expect.stringContaining("invitación") } });
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
     expect(server.auth.signUp).not.toHaveBeenCalled();
     expect(admin.ops.filter((o) => o.op !== "select")).toEqual([]);
@@ -215,10 +215,11 @@ describe("registro en beta cerrada (BETA_INVITES)", () => {
     expect(scheduleWelcome).toHaveBeenCalledWith("invitada");
   });
 
-  it("si el invitado ya tiene cuenta, le manda a entrar y no escribe nada", async () => {
+  it("si el invitado ya tiene cuenta, responde lo mismo que sin invitación y no escribe nada", async () => {
     admin.auth.admin.createUser.mockResolvedValue({ data: { user: null }, error: { code: "email_exists", message: "x" } });
     const result = await actions.registrarse(registro({ email: "invitada@example.com" }));
-    expect(result).toEqual({ ok: false, errors: { form: expect.stringContaining("Ya tengo cuenta") } });
+    const notInvited = await actions.registrarse(registro({ email: "persona@example.com" }));
+    expect(result).toEqual(notInvited);
     expect(admin.ops.filter((o) => o.op !== "select")).toEqual([]);
   });
 

@@ -86,8 +86,9 @@ type Created =
   | { ok: true; user: User | null; session: Session | null }
   | Extract<RegistroResult, { ok: false }>;
 
-const SIN_INVITACION = "BUDDY está en beta cerrada y este email no tiene invitación. Pídesela a quien te pasó el enlace.";
-const YA_REGISTRADO = "Ya hay una cuenta con este email. Entra con «Ya tengo cuenta».";
+// Misma respuesta sin invitación y con cuenta ya creada: no revela qué emails están invitados (KTD15).
+const NO_INVITADO =
+  "No hemos podido crear la cuenta. BUDDY está en beta cerrada: usa el mismo email de tu invitación o, si ya tienes cuenta, entra con «Ya tengo cuenta».";
 
 // Registro abierto: Supabase envía el email de confirmación. Con "Confirm email" desactivado,
 // devuelve ya la sesión. user null = email ya registrado (misma respuesta, nada se escribe; KTD15).
@@ -117,12 +118,12 @@ async function createInvitedAccount(
   email: string,
   password: string,
 ): Promise<Created> {
-  if (!isInvited(invites, email)) return { ok: false, errors: { email: SIN_INVITACION } };
+  if (!isInvited(invites, email)) return { ok: false, errors: { form: NO_INVITADO } };
   const admin = createAdminClient();
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error || !data.user) {
     if (error) logError("registro_invitacion", error);
-    if (error?.code === "email_exists" || error?.code === "user_already_exists") return { ok: false, errors: { form: YA_REGISTRADO } };
+    if (error?.code === "email_exists" || error?.code === "user_already_exists") return { ok: false, errors: { form: NO_INVITADO } };
     if (error?.code === "weak_password") return { ok: false, errors: { password: "Elige una contraseña más difícil de adivinar." } };
     return { ok: false, errors: { form: GENERIC_ERROR } };
   }
