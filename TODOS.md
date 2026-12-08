@@ -47,8 +47,8 @@ Trabajo aplazado con su contexto, para retomarlo tras la entrega del bootcamp (c
 ### Variedad al rellenar huecos
 - **Qué:** las tres sesiones del plan de prueba empiezan por "Gemelo en máquina" (auditoría P3.6). Conviene ordenar los huecos para que un compuesto vaya antes que un aislamiento.
 
-### Aviso de seguridad de Next.js
-- **Qué:** al arrancar `npm run dev`, Next 16.4.3 avisa de una vulnerabilidad conocida y recomienda actualizar. No se ha tocado la versión: revisarlo y actualizar en una rama propia, con build y tests.
+### Versión de Next.js
+- **Qué:** mantener Next en la última versión de parche de la línea 16.5.x (16.5.1 desde el 08/12/2026) y subir el parche en una rama propia, con build y tests, cuando salga uno nuevo.
 
 ## Aplazado en el debate de etiquetas (20/11/2026)
 
