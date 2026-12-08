@@ -43,7 +43,7 @@ function List({ id, title, items }: { id: string; title: string; items: string[]
 }
 
 export default async function PremiumPage({ searchParams }: PageProps<"/premium">) {
-  const [{ premium, paying, hasStripeCustomer, trialDaysLeft }, params, price] = await Promise.all([
+  const [{ premium, paying, betaOpen, hasStripeCustomer, trialDaysLeft }, params, price] = await Promise.all([
     requireAppContext(),
     searchParams,
     premiumPriceLabel(),
@@ -66,6 +66,16 @@ export default async function PremiumPage({ searchParams }: PageProps<"/premium"
             <TextButton type="submit">Gestionar</TextButton>
           </form>
         ) : null}
+        <Disclaimer />
+      </AppScreen>
+    );
+  }
+
+  // Beta cerrada: premium abierto para todos y sin pago a la vista.
+  if (betaOpen) {
+    return (
+      <AppScreen title="Premium abierto" subtitle="Durante la beta tienes todo lo de premium, sin pagar nada." tags={<Tag premium>Premium</Tag>}>
+        <List id="premium-incluye" title="Tienes" items={PREMIUM} />
         <Disclaimer />
       </AppScreen>
     );

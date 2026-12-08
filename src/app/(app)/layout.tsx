@@ -6,10 +6,11 @@ import { parseTheme } from "@/lib/theme";
 // Estructura de la app tras el wizard (plan.md U6; DESIGN.md §5): contenido fluido en móvil,
 // columna de 640 px en tablet y 1100 px junto al menú lateral desde 1024 px.
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const { supabase, userId, premium, trialDaysLeft } = await requireAppContext();
+  const { supabase, userId, premium, betaOpen, trialDaysLeft } = await requireAppContext();
   const settings = await supabase.from("user_settings").select("theme").eq("user_id", userId).maybeSingle();
-  const subscription =
-    trialDaysLeft !== null && premium
+  const subscription = betaOpen
+    ? "Premium abierto durante la beta"
+    : trialDaysLeft !== null && premium
       ? `Prueba premium: quedan ${trialDaysLeft} ${trialDaysLeft === 1 ? "día" : "días"}`
       : premium
         ? "Premium activo"

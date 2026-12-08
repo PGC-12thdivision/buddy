@@ -120,6 +120,15 @@ describe("POST /api/stripe/checkout", () => {
     expect(sessionsCreate).not.toHaveBeenCalled();
   });
 
+  it("durante la beta cerrada no abre ningún cobro", async () => {
+    vi.stubEnv("BETA_PREMIUM_UNTIL", "2999-12-31");
+    const response = await POST(formRequest({}));
+    vi.unstubAllEnvs();
+    expect(response.headers.get("location")).toBe("http://localhost:3000/premium");
+    expect(customersCreate).not.toHaveBeenCalled();
+    expect(sessionsCreate).not.toHaveBeenCalled();
+  });
+
   it("sin sesión lleva a entrar y no llama a Stripe", async () => {
     userId = null;
     const response = await POST(formRequest({}));
