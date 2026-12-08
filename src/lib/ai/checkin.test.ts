@@ -8,7 +8,9 @@ import { availableExercises } from "@/lib/domain/exclusion";
 import { validateVolume } from "@/lib/domain/volume";
 import {
   applyCheckinOutput,
+  buildCheckinPrompt,
   checkinTitle,
+  promptSlots,
   CHECKIN_SYSTEM_PROMPT,
   revalidateStoredAdjustment,
   runCheckin,
@@ -59,7 +61,7 @@ const run = (callModel: CheckinCallModel, opts: { base?: BuiltSession[]; limitat
 
 const ids = (sessions: readonly BuiltSession[]) => sessions.flatMap((s) => s.slots.map((slot) => slot.exerciseId));
 const slotOf = (sessions: readonly BuiltSession[], id: string) => {
-  for (const [i, s] of sessions.entries()) for (const slot of s.slots) if (slot.exerciseId === id) return { sesion: i + 1, hueco: slot.position + 1, slot };
+  for (const [i, s] of sessions.entries()) for (const [n, slot] of promptSlots(s).entries()) if (slot.exerciseId === id) return { sesion: i + 1, hueco: n + 1, slot };
   throw new Error(`sin ${id}`);
 };
 
@@ -85,7 +87,7 @@ describe("runCheckin", () => {
     const base = basePlan();
     // Todos los huecos de pierna a 6 series: glúteos muy por encima de 20 a la semana.
     const legs = base.flatMap((s, i) =>
-      s.slots.filter((slot) => slot.region.endsWith("_inferior")).map((slot) => ({ sesion: i + 1, hueco: slot.position + 1 })),
+      promptSlots(s).flatMap((slot, n) => (slot.region.endsWith("_inferior") ? [{ sesion: i + 1, hueco: n + 1 }] : [])),
     );
     const tooMuch: CheckinOutput = {
       cambios: legs.slice(0, 6).map((l) => ({ ...l, series: 6, ejercicio: null, motivo: "Más pierna." })),
@@ -264,5 +266,30 @@ describe("Aplicar: revalidación del ajuste guardado", () => {
       availableExercises(CATALOG, ALL_EQUIPMENT_IDS, []),
     ).issues;
     expect(issues.filter((i) => i.code === "techo_series_grupo")).toEqual([]);
+  });
+});
+
+describe("prompt del check-in: huecos sin saltos", () => {
+  const rules = (limitations: Joint[] = []) => ({ catalog: CATALOG, equipmentIds: ALL_EQUIPMENT_IDS, limitations, molestias: [] });
+  it("numera seguidos los huecos con ejercicio y traduce la respuesta al hueco real", () => {
+    const base = basePlan();
+    // Simula un hueco vaciado por una limitación en la primera sesión.
+    const emptied = base[0].slots[1];
+    const withHole = base.map((s, i) => (i === 0 ? { ...s, slots: s.slots.map((slot) => (slot === emptied ? { ...slot, exerciseId: null } : slot)) } : s));
+    const prompt = buildCheckinPrompt(withHole, profile, scales, CATALOG, ALL_EQUIPMENT_IDS);
+    const planJson = JSON.parse(prompt.split("Plan actual:\n")[1]) as { sesion: number; huecos: { hueco: number }[] }[];
+    for (const s of planJson) expect(s.huecos.map((h) => h.hueco)).toEqual(s.huecos.map((_, n) => n + 1));
+    expect(prompt).not.toContain("sin_alternativa");
+    expect(prompt).not.toContain("null");
+
+    // El hueco 2 que ve la IA en la sesión 1 es el tercero real (el segundo está vacío).
+    const target = promptSlots(withHole[0])[1];
+    const result = applyCheckinOutput(
+      withHole,
+      { cambios: [{ sesion: 1, hueco: 2, series: 2, ejercicio: null, motivo: "Una serie menos." }], explicacion: "Bajamos un poco esta semana." },
+      rules([]),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.cambios.some((c) => c.posicion === target.position && c.seriesDespues === 2)).toBe(true);
   });
 });
