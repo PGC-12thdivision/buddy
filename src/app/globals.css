@@ -177,7 +177,9 @@
     flex: none;
     background: var(--accent);
     color: var(--accent-foreground);
-    padding-top: 8px;
+    /* Con la app instalada en iPhone, la barra de estado va encima del marcador (appleWebApp,
+       black-translucent): se deja su alto. En el navegador el hueco vale 0 y no cambia nada. */
+    padding-top: calc(8px + env(safe-area-inset-top));
     padding-bottom: 14px;
   }
   .wz-band::before {
@@ -722,11 +724,27 @@
     color: var(--muted-foreground);
   }
 
+  /* Instalar en el móvil: con BUDDY abierta desde la pantalla de inicio (display-mode: standalone)
+     se ocultan los pasos y el acceso de Ajustes, y sale la confirmación. Sin utilidades de display
+     en estos elementos, que ganarían a estas reglas. */
+  .solo-instalada {
+    display: none;
+  }
+  @media (display-mode: standalone) {
+    .solo-navegador {
+      display: none;
+    }
+    .solo-instalada {
+      display: block;
+    }
+  }
+
   /* ---------------------------------------------------------------------------
      Sesión del día y calibración (plan.md U7; diseño D8, D12, D16, D18, D22, D23).
      --------------------------------------------------------------------------- */
   .ss-band {
-    padding-top: 2px;
+    /* Igual que .wz-band: "Tengo molestia" nunca queda debajo de la barra de estado del iPhone. */
+    padding-top: calc(2px + env(safe-area-inset-top));
     padding-bottom: 10px;
   }
   .ss-band-row {

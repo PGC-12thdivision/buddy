@@ -31,9 +31,15 @@ const pixel = Silkscreen({
 // themeColor: las barras del navegador se tiñen del morado del marcador (auditoría de la dirección B).
 export const viewport: Viewport = { viewportFit: "cover", themeColor: "#3d1a5e" };
 
+// appleWebApp: en iPhone, al añadirla a la pantalla de inicio se abre a pantalla completa, con el nombre
+// "BUDDY" y la barra de estado sobre el marcador ("black-translucent": el marcador deja sitio con
+// env(safe-area-inset-top), globals.css). El icono es src/app/apple-icon.png y el manifiesto, manifest.ts.
 export const metadata: Metadata = {
   title: "BUDDY",
+  applicationName: "BUDDY",
   description: "Tu plan de gimnasio, hecho para ti y para tu gimnasio, con el peso que toca cada día.",
+  appleWebApp: { capable: true, title: "BUDDY", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 // Tema (Ajustes, U11): la cookie refleja user_settings.theme; claro por defecto (D61). Con "Como el

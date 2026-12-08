@@ -69,6 +69,10 @@ export default async function AjustesPage() {
             Preferencias
           </h2>
           <Preferencias theme={parseTheme(settings.data?.theme)} showRestTimer={settings.data?.show_rest_timer ?? true} />
+          {/* Solo en el navegador: con BUDDY ya instalada, la fila desaparece (globals.css). */}
+          <div className="solo-navegador">
+            <RowLink href="/ajustes/instalar" label="Instalar en el móvil" value="Cómo" />
+          </div>
         </section>
         <section aria-labelledby="ajustes-suscripcion">
           <h2 id="ajustes-suscripcion" className="wz-rule-title">
