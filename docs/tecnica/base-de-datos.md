@@ -244,6 +244,7 @@ Notas del diagrama:
 | `save_plan` | Guarda una versión del plan, sus días y huecos, y marca la llamada de IA como `ok`, todo en una transacción | Solo `service_role` |
 | `apply_stripe_event` | Aplica un evento de Stripe una sola vez y actualiza `account_status` | Solo `service_role` |
 | `bump_daily_counter` | Suma 1 al contador diario anónimo | Solo `service_role` |
+| `admin_usage_summary` | Cifras de uso agregadas para el panel `/admin/uso` (cuentas, sesiones y series por semana, personas numeradas sin email, hitos, IA y correo). Sin datos de salud ni `user_id` en la salida. La página comprueba antes `role = 'admin'` | Solo `service_role` |
 | `private.workout_sessions_cerrar_una_vez` (trigger) | Impide reabrir una sesión cerrada | Cualquier update de `ended_at` |
 
 Las pruebas de estas reglas contra staging están en `src/lib/supabase/rls.integration.test.ts` (`npm run test:rls`).
