@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExerciseSessionLog } from "@/lib/domain/progression";
-import { levelUpOutlook, repWin } from "@/lib/domain/wins";
+import { levelUpOutlook, personalRecord, repWin } from "@/lib/domain/wins";
 
 const log = (loadKg: number, reps: number[], extra: Partial<ExerciseSessionLog> = {}): ExerciseSessionLog => ({
   loadKg,
@@ -61,5 +61,41 @@ describe("levelUpOutlook", () => {
 
   it("si el peso de trabajo no es el de esas sesiones (cambio a mano), no promete subir", () => {
     expect(levelUpOutlook([log(50, [12, 12, 12]), log(50, [12, 12, 12])], 12, 45)).toBe("a_un_paso");
+  });
+});
+
+describe("personalRecord", () => {
+  const set = (sessionId: string, weightKg: number, reps: number, status: "hecha" | "saltada" | "detenida" = "hecha") => ({
+    sessionId,
+    exerciseId: "press",
+    weightKg,
+    reps,
+    status,
+  });
+
+  it("celebra más peso que nunca", () => {
+    expect(personalRecord([set("a", 40, 10), set("b", 42.5, 8)], "press", "b")).toEqual({ weightKg: 42.5, reps: 8 });
+  });
+
+  it("a igual peso máximo, celebra más repeticiones", () => {
+    expect(personalRecord([set("a", 40, 10), set("b", 40, 11), set("b", 35, 12)], "press", "b")).toEqual({ weightKg: 40, reps: 11 });
+  });
+
+  it("sin récord si no supera la mejor serie anterior", () => {
+    expect(personalRecord([set("a", 45, 6), set("b", 40, 12)], "press", "b")).toBeNull();
+    expect(personalRecord([set("a", 40, 10), set("b", 40, 10)], "press", "b")).toBeNull();
+  });
+
+  it("sin récord la primera vez", () => {
+    expect(personalRecord([set("b", 40, 10)], "press", "b")).toBeNull();
+  });
+
+  it("ignora series saltadas, paradas y de otros ejercicios", () => {
+    expect(personalRecord([set("a", 40, 10), set("b", 60, 0, "saltada"), set("b", 50, 0, "detenida")], "press", "b")).toBeNull();
+    expect(personalRecord([{ ...set("a", 80, 10), exerciseId: "otro" }, set("a", 30, 10), set("b", 35, 8)], "press", "b")).toEqual({ weightKg: 35, reps: 8 });
+  });
+
+  it("con peso corporal cuentan las repeticiones", () => {
+    expect(personalRecord([set("a", 0, 8), set("b", 0, 9)], "press", "b")).toEqual({ weightKg: 0, reps: 9 });
   });
 });
