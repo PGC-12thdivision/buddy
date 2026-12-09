@@ -76,3 +76,12 @@ export function setRowLabel(row: SetRow, noun: "Serie" | "Prueba"): string {
 }
 
 export const lastMarkText = (mark: LastMark) => `${formatKg(mark.weightKg)} kg, ${mark.reps} ${mark.reps === 1 ? "repetición" : "repeticiones"}`;
+
+// Comparación con la misma serie de la última vez (mesa de expertos 09/12): solo celebra, nunca
+// regaña. Más repeticiones con el mismo peso, o más peso sin perder repeticiones.
+export function beatLast(mark: LastMark | undefined, weightKg: number, reps: number): string | null {
+  if (!mark) return null;
+  if (weightKg === mark.weightKg && reps > mark.reps) return `+${reps - mark.reps} ${reps - mark.reps === 1 ? "rep" : "reps"} vs la última vez`;
+  if (weightKg > mark.weightKg && reps >= mark.reps) return "Más peso que la última vez";
+  return null;
+}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type 
 import { anadirLimitacion, borrarSerie, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
 import { Chip, Icon, Note, SecondaryButton, TextButton } from "@/components/wizard/ui";
 import type { ExerciseView, SavedSet, SessionData, SessionSlotView } from "@/lib/app/session-data";
-import { setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
+import { beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
 import { calibrationState, formatKg, MAX_CALIBRATION_SETS } from "@/lib/domain/session";
 import type { Joint } from "@/lib/domain/types";
 import { JOINT_LABELS } from "@/lib/wizard/zones";
@@ -260,6 +260,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
     setNow(clock());
     const n = doneCount + 1;
     const exerciseDone = n >= current.sets;
+    const better = beatLast(current.lastTime[n - 1], weight, reps);
+    const doneText = better ? `Serie ${n} hecha. ${better}.` : `Serie ${n} hecha.`;
     // Última serie del ejercicio: se espera al guardado antes de pasar al siguiente. Si falla, se
     // queda en este ejercicio con el aviso y la serie se puede repetir: nunca se pierde una serie
     // al cambiar de ejercicio (revisión de código; auditoría de la beta).
@@ -272,12 +274,12 @@ export function SessionRunner({ data }: { data: SessionData }) {
         advance([], true);
         return;
       }
-      setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
+      setToast({ text: doneText, undo: undoSets([set.id], queueBefore, step), key: clock() });
       advance(queue.slice(1), true);
       return;
     }
-    setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
-    setPop({ title: `Serie ${n} hecha`, sub: `A por la ${n + 1}`, key: clock() });
+    setToast({ text: doneText, undo: undoSets([set.id], queueBefore, step), key: clock() });
+    setPop({ title: `Serie ${n} hecha`, sub: better ?? `A por la ${n + 1}`, key: clock() });
     await saveOne(set);
   };
 

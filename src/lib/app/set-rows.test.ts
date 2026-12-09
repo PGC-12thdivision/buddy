@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calibrationAnswer, lastMarks, setRowLabel, setRows } from "./set-rows";
+import { beatLast, calibrationAnswer, lastMarks, setRowLabel, setRows } from "./set-rows";
 
 const set = (setIndex: number, weightKg: number, reps: number, rir: number | null = null, status: "hecha" | "saltada" | "detenida" = "hecha") => ({
   id: `s${setIndex}`,
@@ -77,5 +77,24 @@ describe("última marca", () => {
     expect(rows[0]).toEqual({ n: 1, state: "ahora", last: { weightKg: 50, reps: 10 } });
     expect(rows[2]).toEqual({ n: 3, state: "pendiente" });
     expect(setRowLabel(rows[0], "Serie")).toBe("Serie 1: la que toca ahora. La última vez, 50 kg, 10 repeticiones");
+  });
+});
+
+describe("beatLast", () => {
+  it("celebra más repeticiones con el mismo peso", () => {
+    expect(beatLast({ weightKg: 50, reps: 10 }, 50, 11)).toBe("+1 rep vs la última vez");
+    expect(beatLast({ weightKg: 50, reps: 10 }, 50, 12)).toBe("+2 reps vs la última vez");
+  });
+
+  it("celebra más peso sin perder repeticiones", () => {
+    expect(beatLast({ weightKg: 50, reps: 10 }, 52.5, 10)).toBe("Más peso que la última vez");
+  });
+
+  it("no dice nada si es igual, peor o no hay última vez", () => {
+    expect(beatLast({ weightKg: 50, reps: 10 }, 50, 10)).toBeNull();
+    expect(beatLast({ weightKg: 50, reps: 10 }, 50, 9)).toBeNull();
+    expect(beatLast({ weightKg: 50, reps: 10 }, 52.5, 8)).toBeNull();
+    expect(beatLast({ weightKg: 50, reps: 10 }, 45, 12)).toBeNull();
+    expect(beatLast(undefined, 50, 12)).toBeNull();
   });
 });
