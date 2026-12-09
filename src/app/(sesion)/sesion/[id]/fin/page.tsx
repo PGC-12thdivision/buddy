@@ -6,7 +6,7 @@ import { EndPop } from "@/components/session/end-pop";
 import { loadActivePlan } from "@/lib/app/active-plan";
 import { loadSessionScope } from "@/lib/app/session-guard";
 import { exerciseHistory, formatKg, type LoggedSet } from "@/lib/domain/session";
-import { repWin } from "@/lib/domain/wins";
+import { levelUpOutlook, repWin } from "@/lib/domain/wins";
 import { createClient } from "@/lib/supabase/server";
 import { sessionUserId } from "@/lib/wizard/account";
 
@@ -26,7 +26,7 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
   if (!scope) notFound();
   if (scope.session.open) redirect(`/sesion/${id}` as Route);
 
-  const [{ data: session }, { data: planSession }, { data: rows }, { data: finished }, { data: states }, plan, { count }] = await Promise.all([
+  const [{ data: session }, { data: planSession }, { data: rows }, { data: finished }, { data: states }, plan, { count }, { data: marks }] = await Promise.all([
     supabase.from("workout_sessions").select("started_at, ended_at").eq("id", id).eq("user_id", userId).maybeSingle(),
     supabase.from("plan_sessions").select("label").eq("id", scope.session.planSessionId).maybeSingle(),
     // Series de esta sesión y el historial reciente, por debajo del máximo de filas de la API (1000).
@@ -38,6 +38,8 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
     supabase.from("exercise_state").select("exercise_id, working_weight_kg, calibrated_at").eq("user_id", userId),
     loadActivePlan(supabase, userId),
     supabase.from("workout_sessions").select("id", { count: "exact", head: true }).eq("user_id", userId).not("ended_at", "is", null),
+    // Molestias registradas: la perspectiva de subida usa la misma regla que la progresión.
+    supabase.from("discomfort_marks").select("exercise_id, session_id").eq("user_id", userId),
   ]);
 
   const sets: LoggedSet[] = (rows ?? []).map((s) => ({
@@ -78,7 +80,7 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
       wins.push({ key: exerciseId, title: "Peso fijado", name: name(exerciseId), value: `${formatKg(Number(state.working_weight_kg))} kg` });
       continue;
     }
-    const history = exerciseHistory(sets, exerciseId, order, new Set());
+    const history = exerciseHistory(sets, exerciseId, order, new Set((marks ?? []).filter((m) => m.exercise_id === exerciseId).map((m) => m.session_id)));
     const [prev, last] = history.slice(-2);
     if (prev && last && history.length >= 2 && last.loadKg > prev.loadKg && prev.loadKg > 0) {
       wins.push({ key: exerciseId, title: `Nivel arriba +${formatKg(last.loadKg - prev.loadKg)}`, name: name(exerciseId), value: `${formatKg(prev.loadKg)} → ${formatKg(last.loadKg)} kg` });
@@ -86,8 +88,20 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
     }
     // Mismo peso, más repeticiones que la vez anterior: es el progreso de las primeras semanas.
     const reps = repWin(history);
-    if (reps) {
-      wins.push({ key: exerciseId, title: `+${reps.deltaReps} ${reps.deltaReps === 1 ? "repetición" : "repeticiones"}`, name: name(exerciseId), value: reps.loadKg > 0 ? `${formatKg(reps.loadKg)} kg` : "Mismo peso" });
+    // Perspectiva de subida con la regla de la doble progresión (PRD §10). Solo informa.
+    const rule = scope.allowed.get(exerciseId);
+    const outlook = rule ? levelUpOutlook(history, rule.repMax) : null;
+    if (outlook === "sube") {
+      wins.push({ key: exerciseId, title: "La próxima sube", name: name(exerciseId), value: "Máximo dos veces seguidas" });
+    } else if (reps) {
+      wins.push({
+        key: exerciseId,
+        title: outlook === "a_un_paso" ? "A un paso de subir" : `+${reps.deltaReps} ${reps.deltaReps === 1 ? "repetición" : "repeticiones"}`,
+        name: name(exerciseId),
+        value: outlook === "a_un_paso" ? `+${reps.deltaReps} ${reps.deltaReps === 1 ? "rep" : "reps"}, al máximo` : reps.loadKg > 0 ? `${formatKg(reps.loadKg)} kg` : "Mismo peso",
+      });
+    } else if (outlook === "a_un_paso") {
+      wins.push({ key: exerciseId, title: "A un paso de subir", name: name(exerciseId), value: "Al máximo en todas" });
     }
   }
   const next = plan && plan.sessions.length > 0 ? plan.sessions[(count ?? 0) % plan.sessions.length] : null;

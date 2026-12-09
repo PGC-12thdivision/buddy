@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExerciseSessionLog } from "@/lib/domain/progression";
-import { repWin } from "@/lib/domain/wins";
+import { levelUpOutlook, repWin } from "@/lib/domain/wins";
 
 const log = (loadKg: number, reps: number[], extra: Partial<ExerciseSessionLog> = {}): ExerciseSessionLog => ({
   loadKg,
@@ -37,5 +37,25 @@ describe("repWin", () => {
   it("sin logro con una sola sesión o sesiones vacías", () => {
     expect(repWin([log(50, [10])])).toBeNull();
     expect(repWin([log(50, []), log(50, [10])])).toBeNull();
+  });
+});
+
+describe("levelUpOutlook", () => {
+  it("dos sesiones al máximo con la misma carga: la próxima sube", () => {
+    expect(levelUpOutlook([log(50, [12, 12, 12]), log(50, [12, 12, 12])], 12)).toBe("sube");
+  });
+
+  it("solo la última al máximo: a un paso", () => {
+    expect(levelUpOutlook([log(50, [11, 10, 10]), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+    expect(levelUpOutlook([log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+    // La anterior a otra carga no cuenta como primera.
+    expect(levelUpOutlook([log(45, [12, 12, 12]), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+  });
+
+  it("sin todas las series al máximo, o con Molestia, nada", () => {
+    expect(levelUpOutlook([log(50, [12, 12, 11])], 12)).toBeNull();
+    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true })], 12)).toBeNull();
+    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true }), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+    expect(levelUpOutlook([], 12)).toBeNull();
   });
 });

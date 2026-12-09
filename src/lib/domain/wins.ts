@@ -19,3 +19,22 @@ export function repWin(history: readonly ExerciseSessionLog[]): RepWin | null {
   const deltaReps = doneReps(last) - doneReps(prev);
   return deltaReps > 0 ? { loadKg: last.loadKg, deltaReps } : null;
 }
+
+// Perspectiva de subida (mesa de expertos 09/12), con la misma regla que la doble progresión (PRD §10;
+// progression.ts): sube cuando las dos últimas sesiones, a la misma carga y sin Molestia, llegan al
+// máximo del rango en todas las series. "sube" = la próxima sube seguro; "a_un_paso" = esta sesión ya
+// llegó al máximo y falta la segunda. Solo informa: la carga la sigue calculando nextPrescription.
+export type LevelUpOutlook = "sube" | "a_un_paso" | null;
+
+export function levelUpOutlook(history: readonly ExerciseSessionLog[], repMax: number): LevelUpOutlook {
+  if (history.at(-1)?.discomfort) return null;
+  const sessions = history
+    .map((s) => ({ ...s, reps: s.sets.filter((set) => !set.skipped).map((set) => set.reps) }))
+    .filter((s) => s.reps.length > 0);
+  const last = sessions.at(-1);
+  const atTop = (reps: number[]) => reps.every((r) => r >= repMax);
+  if (!last || last.discomfort || !atTop(last.reps)) return null;
+  const prev = sessions.at(-2);
+  if (prev && !prev.discomfort && prev.loadKg === last.loadKg && atTop(prev.reps)) return "sube";
+  return "a_un_paso";
+}
