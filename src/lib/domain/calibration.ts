@@ -24,10 +24,15 @@ export type CalibrationSet = {
 
 export type CalibrationStep = { action: "subir" | "bajar" | "fijar"; nextLoadKg: number; done: boolean };
 
-// 4+ sube un salto; 0–1 o no llegar baja uno; 2–3 fija. La tercera serie fija su carga pase lo que pase.
+// 4+ sube un salto; 0–1 o no llegar baja uno; 2–3 fija. La tercera serie siempre fija: su carga, o un
+// salto menos si llegó al fallo (0–1 en reserva o sin llegar a las repeticiones), para no empezar a
+// entrenar cerca del fallo (D75, decisión de Pablo del 09/12/2026).
 export function calibrationStep(set: CalibrationSet, equipment: EquipmentType): CalibrationStep {
-  if (set.setNumber >= MAX_CALIBRATION_SETS) return { action: "fijar", nextLoadKg: set.loadKg, done: true };
-  if (!set.reachedTargetReps || set.rir <= 1) {
+  const failed = !set.reachedTargetReps || set.rir <= 1;
+  if (set.setNumber >= MAX_CALIBRATION_SETS) {
+    return { action: "fijar", nextLoadKg: failed ? atLeastMin(set.loadKg - equipment.incrementKg, equipment) : set.loadKg, done: true };
+  }
+  if (failed) {
     return { action: "bajar", nextLoadKg: atLeastMin(set.loadKg - equipment.incrementKg, equipment), done: false };
   }
   if (set.rir >= 4) return { action: "subir", nextLoadKg: set.loadKg + equipment.incrementKg, done: false };

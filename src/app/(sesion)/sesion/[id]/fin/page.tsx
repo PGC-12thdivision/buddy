@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CtaLink } from "@/components/wizard/ui";
 import { EndPop } from "@/components/session/end-pop";
 import { loadActivePlan } from "@/lib/app/active-plan";
+import { loadUpcomingLoads } from "@/lib/app/session-data";
 import { loadSessionScope } from "@/lib/app/session-guard";
 import { exerciseHistory, formatKg, type LoggedSet } from "@/lib/domain/session";
 import { levelUpOutlook, personalRecord, repWin } from "@/lib/domain/wins";
@@ -117,6 +118,12 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
   }
   const next = plan && plan.sessions.length > 0 ? plan.sessions[(count ?? 0) % plan.sessions.length] : null;
   const label = planSession?.label ?? "Sesión";
+  // Peso clave de la próxima: su primer ejercicio, con la misma regla que la sesión (TODOS, diseño D7).
+  const lead = next?.slots.find((s) => s.exerciseId && s.repMin !== null && s.repMax !== null);
+  const leadLoad =
+    lead?.exerciseId && lead.repMin !== null && lead.repMax !== null
+      ? ((await loadUpcomingLoads(supabase, userId, [{ exerciseId: lead.exerciseId, repMin: lead.repMin, repMax: lead.repMax }])).get(lead.exerciseId) ?? null)
+      : null;
 
   return (
     <>
@@ -180,6 +187,12 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
               Lo que viene
             </h2>
             <p className="m-0 pt-3 text-[16px]">{`Próxima sesión: ${next.label.toLowerCase()}, ${next.slots.filter((s) => s.exerciseId).length} ejercicios.`}</p>
+            {lead?.exerciseName && leadLoad !== null && leadLoad > 0 ? (
+              <p className="m-0 pt-1 text-[16px]">
+                {"Empiezas con "}
+                <b>{`${lead.exerciseName.toLowerCase()} a ${formatKg(leadLoad)} kg`}</b>.
+              </p>
+            ) : null}
           </section>
         ) : null}
       </main>

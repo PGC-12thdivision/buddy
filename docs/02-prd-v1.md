@@ -93,6 +93,7 @@ Guardarraíles fijos:
 - Suelo: todos los grupos principales ≥2 veces/semana (recomendación principal ACSM 2026). Si el tiempo no da para 10 series/grupo/semana, se prioriza este suelo y se informa.
 - Techo: 20 series/grupo/semana (ACSM 2026: rendimientos decrecientes a partir de ~18–20).
 - Mínimo 2 series por ejercicio.
+- Compuestos primero: en cada sesión, los ejercicios multiarticulares van antes que los de aislamiento, y los complementos de brazo y core al final. En «Más fuerza», el principal es siempre un compuesto; si la IA elige un aislamiento, el código lo cambia por un compuesto posible de la región, y si no queda ninguno el hueco usa el rango normal (D76).
 - Esfuerzo objetivo: 2–3 repeticiones en reserva; nunca al fallo.
 - Las actividades declaradas en la pantalla 5 se pasan como contexto (p. ej., evitar pierna pesada tras el día de pádel).
 - Límite de generaciones por usuario; API key solo en servidor.
@@ -101,7 +102,8 @@ Guardarraíles fijos:
 1. Primera serie con carga baja.
 2. Tras cada serie: "¿Cuántas más podrías haber hecho?" (0 · 1 · 2 · 3 · 4+).
 3. 4+ → sube un incremento; 0–1 o no llega a las repeticiones → baja uno; 2–3 → carga fijada.
-4. Máximo 3 series de calibración por ejercicio.
+4. Máximo 3 series de calibración por ejercicio. La tercera siempre fija la carga; si llega al fallo (0–1 o no llega a las repeticiones), fija un incremento menos (D75).
+5. Peso corporal (dominadas, fondos con 0 kg de lastre): si una prueba con el peso mínimo no llega a la mitad de las repeticiones, la app ofrece cambiarlo por otro del mismo movimiento. Con «nunca he entrenado», el plan no usa la barra de dominadas ni las paralelas (D77).
 
 Interfaz propia, distinta de la sesión normal. Criterio 2–3 RIR según ACSM 2026, que advierte que no hay evidencia para fijar objetivos exactos de RIR (es orientativo).
 

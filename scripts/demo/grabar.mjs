@@ -448,6 +448,9 @@ try {
         await read(2);
         await hold();
         await tap(role("button", "Terminar la sesión ahora"));
+        // Con series hechas se pide confirmación (hoja «¿Terminar la sesión ahora?»).
+        const confirmar = role("button", "Terminar", true);
+        if ((await confirmar.count()) > 0) await tap(confirmar);
         await page.waitForURL(/\/fin/, { timeout: 30000 }).catch(() => {});
         break;
       }

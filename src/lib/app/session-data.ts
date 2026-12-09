@@ -24,6 +24,8 @@ export type ExerciseView = {
   repMin: number;
   repMax: number;
   incrementKg: number;
+  // Salto por defecto del tipo de equipo (0 si no lleva carga); el usuario puede cambiar el suyo (PRD §10).
+  defaultIncrementKg: number;
   minKg: number;
   // Calibración (PRD §8; D63): ejercicio sin carga fijada. Objetivo de repeticiones y carga de inicio.
   calibration: null | { targetReps: number; startLoadKg: number };
@@ -74,6 +76,77 @@ export type SessionData = {
 };
 
 export const calibrationTarget = (repMin: number, repMax: number) => Math.round((repMin + repMax) / 2);
+
+// Precarga de un ejercicio con carga fijada: doble progresión sobre su historial (PRD §10). Única
+// fuente para la sesión, Hoy y el fin de sesión, para que nunca enseñen pesos distintos.
+function workingPrescription(
+  currentLoadKg: number,
+  rule: Pick<SlotRule, "repMin" | "repMax">,
+  sets: readonly LoggedSet[],
+  exerciseId: string,
+  sessionOrder: readonly string[],
+  discomfortSessions: ReadonlySet<string>,
+  machine: EquipmentType,
+) {
+  const history = exerciseHistory(sets, exerciseId, sessionOrder, discomfortSessions);
+  return nextPrescription({ currentLoadKg, repRange: { min: rule.repMin, max: rule.repMax }, history }, machine);
+}
+
+// Carga que toca en la próxima sesión, fuera de ella (Hoy y fin de sesión; mesa de expertos 09/12).
+// Mismas consultas y misma regla que loadSessionData. null = aún sin calibrar (se calibra al entrenar).
+export async function loadUpcomingLoads(
+  supabase: Client,
+  userId: string,
+  items: readonly { exerciseId: string; repMin: number; repMax: number }[],
+): Promise<Map<string, number | null>> {
+  const ids = [...new Set(items.map((i) => i.exerciseId))];
+  const loads = new Map<string, number | null>();
+  if (ids.length === 0) return loads;
+  const [exercises, equipment, states, history, marks, finished] = await Promise.all([
+    supabase.from("exercises").select("id, equipment_type_id").in("id", ids),
+    supabase.from("equipment_types").select("id, increment_kg, min_kg"),
+    supabase.from("exercise_state").select("exercise_id, working_weight_kg, increment_kg_override, calibrated_at").eq("user_id", userId).in("exercise_id", ids),
+    supabase
+      .from("set_logs")
+      .select("session_id, exercise_id, set_index, weight_kg, reps, rir, status, created_at")
+      .eq("user_id", userId)
+      .in("exercise_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(900),
+    supabase.from("discomfort_marks").select("exercise_id, session_id").eq("user_id", userId).in("exercise_id", ids),
+    supabase.from("workout_sessions").select("id").eq("user_id", userId).not("ended_at", "is", null).order("started_at"),
+  ]);
+  if (exercises.error || equipment.error || states.error || history.error || marks.error || finished.error) return loads;
+
+  const sessionOrder = (finished.data ?? []).map((s) => s.id);
+  const equipmentOf = new Map((exercises.data ?? []).map((e) => [e.id, e.equipment_type_id]));
+  const equipmentById = new Map((equipment.data ?? []).map((e) => [e.id, { incrementKg: Number(e.increment_kg), minKg: Number(e.min_kg) }]));
+  const stateById = new Map((states.data ?? []).map((s) => [s.exercise_id, s]));
+  const sets: LoggedSet[] = (history.data ?? []).reverse().map((s) => ({
+    sessionId: s.session_id,
+    exerciseId: s.exercise_id,
+    setIndex: s.set_index,
+    weightKg: Number(s.weight_kg),
+    reps: s.reps,
+    rir: s.rir,
+    status: s.status as LoggedSet["status"],
+    createdAt: s.created_at,
+  }));
+  for (const item of items) {
+    const state = stateById.get(item.exerciseId);
+    const equipmentId = equipmentOf.get(item.exerciseId);
+    const eq = equipmentId ? equipmentById.get(equipmentId) : undefined;
+    if (!state?.calibrated_at || state.working_weight_kg === null || !eq || !equipmentId) {
+      loads.set(item.exerciseId, null);
+      continue;
+    }
+    const increment = state.increment_kg_override ? Number(state.increment_kg_override) : eq.incrementKg;
+    const machine: EquipmentType = { id: equipmentId, incrementKg: increment, minKg: eq.minKg };
+    const own = new Set((marks.data ?? []).filter((m) => m.exercise_id === item.exerciseId).map((m) => m.session_id));
+    loads.set(item.exerciseId, workingPrescription(Number(state.working_weight_kg), item, sets, item.exerciseId, sessionOrder, own, machine).loadKg);
+  }
+  return loads;
+}
 
 export async function loadSessionData(supabase: Client, userId: string, sessionId: string): Promise<SessionData | null> {
   const scope = await loadSessionScope(supabase, userId, sessionId);
@@ -142,6 +215,7 @@ export async function loadSessionData(supabase: Client, userId: string, sessionI
       repMin: rule.repMin,
       repMax: rule.repMax,
       incrementKg: increment,
+      defaultIncrementKg: eq.incrementKg,
       minKg: eq.minKg,
       technique: exercise.technique,
       pattern: exercise.pattern,
@@ -162,8 +236,7 @@ export async function loadSessionData(supabase: Client, userId: string, sessionI
     }
 
     const current = Number(state.working_weight_kg);
-    const hist = exerciseHistory(allSets, exercise.id, sessionOrder, marksByExercise.get(exercise.id) ?? new Set());
-    const next = nextPrescription({ currentLoadKg: current, repRange: { min: rule.repMin, max: rule.repMax }, history: hist }, machine);
+    const next = workingPrescription(current, rule, allSets, exercise.id, sessionOrder, marksByExercise.get(exercise.id) ?? new Set(), machine);
     return { ...base, calibration: null, loadKg: next.loadKg, reps: next.reps, levelUpFromKg: next.loadKg > current ? current : null };
   };
 

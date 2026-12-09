@@ -60,15 +60,35 @@ describe("calibrationStep", () => {
     }
   });
 
-  it("la tercera serie fija la carga aunque no se cumpla el criterio", () => {
-    expect(calibrationStep({ setNumber: 3, loadKg: 45, rir: 4, reachedTargetReps: true }, prensa)).toEqual({
+  it("la tercera serie siempre fija; con 4+ o 2–3 en reserva, su carga", () => {
+    for (const rir of [2, 3, 4] as const) {
+      expect(calibrationStep({ setNumber: 3, loadKg: 45, rir, reachedTargetReps: true }, prensa)).toEqual({
+        action: "fijar",
+        nextLoadKg: 45,
+        done: true,
+      });
+    }
+  });
+
+  it("la tercera serie al fallo fija un salto menos (D75)", () => {
+    for (const rir of [0, 1] as const) {
+      expect(calibrationStep({ setNumber: 3, loadKg: 45, rir, reachedTargetReps: true }, prensa)).toEqual({
+        action: "fijar",
+        nextLoadKg: 40,
+        done: true,
+      });
+    }
+    expect(calibrationStep({ setNumber: 3, loadKg: 45, rir: 4, reachedTargetReps: false }, prensa)).toEqual({
       action: "fijar",
-      nextLoadKg: 45,
+      nextLoadKg: 40,
       done: true,
     });
-    expect(calibrationStep({ setNumber: 3, loadKg: 45, rir: 0, reachedTargetReps: false }, prensa)).toEqual({
+  });
+
+  it("la tercera serie al fallo nunca fija por debajo del mínimo de la máquina", () => {
+    expect(calibrationStep({ setNumber: 3, loadKg: 20, rir: 0, reachedTargetReps: false }, prensa)).toEqual({
       action: "fijar",
-      nextLoadKg: 45,
+      nextLoadKg: 20,
       done: true,
     });
   });

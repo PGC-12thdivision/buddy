@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { anadirLimitacion, borrarSerie, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
+import { anadirLimitacion, borrarSerie, cambiarIncremento, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
 import { Chip, Icon, Note, SecondaryButton, TextButton } from "@/components/wizard/ui";
 import type { ExerciseView, SavedSet, SessionData, SessionSlotView } from "@/lib/app/session-data";
-import { setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
+import { beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
+import { incrementChoices } from "@/lib/domain/increment";
 import { calibrationState, formatKg, MAX_CALIBRATION_SETS } from "@/lib/domain/session";
 import type { Joint } from "@/lib/domain/types";
 import { JOINT_LABELS } from "@/lib/wizard/zones";
@@ -27,7 +28,7 @@ const ICONS = {
 
 type Toast = { text: string; undo?: () => void; key: number };
 type Pop = { title: string; sub: string; long?: boolean; key: number };
-type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar";
+type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar" | "incremento";
 // Serie hecha que se corrige en la hoja "Editar serie" (diseño D8).
 type Editing = { id: string; n: number; weight: number; reps: number; rir: number | null };
 const RIR_OPTIONS = [0, 1, 2, 3, 4] as const;
@@ -260,6 +261,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
     setNow(clock());
     const n = doneCount + 1;
     const exerciseDone = n >= current.sets;
+    const better = beatLast(current.lastTime[n - 1], weight, reps);
+    const doneText = better ? `Serie ${n} hecha. ${better}.` : `Serie ${n} hecha.`;
     // Última serie del ejercicio: se espera al guardado antes de pasar al siguiente. Si falla, se
     // queda en este ejercicio con el aviso y la serie se puede repetir: nunca se pierde una serie
     // al cambiar de ejercicio (revisión de código; auditoría de la beta).
@@ -272,12 +275,12 @@ export function SessionRunner({ data }: { data: SessionData }) {
         advance([], true);
         return;
       }
-      setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
+      setToast({ text: doneText, undo: undoSets([set.id], queueBefore, step), key: clock() });
       advance(queue.slice(1), true);
       return;
     }
-    setToast({ text: `Serie ${n} hecha.`, undo: undoSets([set.id], queueBefore, step), key: clock() });
-    setPop({ title: `Serie ${n} hecha`, sub: `A por la ${n + 1}`, key: clock() });
+    setToast({ text: doneText, undo: undoSets([set.id], queueBefore, step), key: clock() });
+    setPop({ title: `Serie ${n} hecha`, sub: better ?? `A por la ${n + 1}`, key: clock() });
     await saveOne(set);
   };
 
@@ -423,6 +426,23 @@ export function SessionRunner({ data }: { data: SessionData }) {
       ),
     );
     setSheet(null);
+  };
+
+  // Salto de carga del ejercicio (PRD §10): se guarda en el servidor y cambia los +/− desde ya y las
+  // próximas subidas. La carga de hoy no cambia.
+  const changeIncrement = async (kg: number) => {
+    if (!current || busy) return;
+    const index = queue[0];
+    setBusy(true);
+    const res = await cambiarIncremento({ sessionId: data.id, exerciseId: current.exerciseId, incrementKg: kg === current.defaultIncrementKg ? null : kg });
+    setBusy(false);
+    setSheet(null);
+    if (!res.ok) {
+      setError("No hemos podido cambiar el salto. Revisa la conexión y vuelve a intentarlo.");
+      return;
+    }
+    setSlots((all) => all.map((slot, i) => (i === index ? { ...slot, incrementKg: res.incrementKg } : slot)));
+    setToast({ text: `Hecho: ${current.name.toLowerCase()} sube de ${formatKg(res.incrementKg)} en ${formatKg(res.incrementKg)} kg.`, key: clock() });
   };
 
   // --- Molestia (sin animación) --------------------------------------------------------------
@@ -605,6 +625,28 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <TextButton onClick={closeSheet}>Cancelar</TextButton>
         </Sheet>
       ) : null}
+      {sheet === "terminar" ? (
+        <Sheet title="¿Terminar la sesión ahora?" onClose={closeSheet}>
+          <p>{`Te ${queue.length === 1 ? "queda 1 ejercicio" : `quedan ${queue.length} ejercicios`}. Lo que ya has hecho se guarda; lo que quede no cuenta y no penaliza.`}</p>
+          <button type="button" className="wz-cta" onClick={finish} disabled={finishing}>
+            Terminar
+          </button>
+          <TextButton onClick={closeSheet}>Seguir entrenando</TextButton>
+        </Sheet>
+      ) : null}
+      {sheet === "incremento" ? (
+        <Sheet title={`¿De cuánto en cuánto sube ${current.name.toLowerCase()}?`} onClose={closeSheet}>
+          <p>Elige el salto más pequeño que permite tu máquina o tus mancuernas. Cambia los botones +/− desde ya y las próximas subidas; el peso de hoy se queda igual.</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Salto de carga">
+            {incrementChoices(current.defaultIncrementKg).map((kg) => (
+              <Chip key={kg} pressed={current.incrementKg === kg} onToggle={() => (busy || current.incrementKg === kg ? undefined : changeIncrement(kg))}>
+                {kg === current.defaultIncrementKg ? `${formatKg(kg)} kg (por defecto)` : `${formatKg(kg)} kg`}
+              </Chip>
+            ))}
+          </div>
+          <TextButton onClick={closeSheet}>Cancelar</TextButton>
+        </Sheet>
+      ) : null}
       {sheet === "tecnica" ? (
         <Sheet title={`Cómo se hace: ${current.name.toLowerCase()}`} onClose={closeSheet}>
           <HowTo view={current} />
@@ -770,7 +812,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <SecondaryButton onClick={() => setSheet("cambiar")} disabled={ownSets.length > 0}>
             Cambiar ejercicio
           </SecondaryButton>
-          <TextButton onClick={finish}>Terminar la sesión ahora</TextButton>
+          {/* Con series ya hechas, un toque por error cerraría la sesión: se confirma (mesa de expertos 09/12). */}
+          <TextButton onClick={saved.some((s) => s.status === "hecha") ? () => setSheet("terminar") : finish}>Terminar la sesión ahora</TextButton>
         </div>
         {overlays}
       </>
@@ -784,6 +827,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
     const target = current.calibration.targetReps;
     const rows = setRows(ownSets, current.sets, current.calibration);
     const grid = rows.length > 1 ? <SetGrid rows={rows} noun="Prueba" onEdit={openEdit} /> : null;
+    const lastProbe = ownSets.filter((s) => s.status === "hecha").at(-1);
+    const stuck = !!lastProbe && lastProbe.weightKg <= current.minKg && lastProbe.reps * 2 < target && current.alternatives.length > 0;
 
     if (answering) {
       const reached = answering.reps >= target;
@@ -834,7 +879,11 @@ export function SessionRunner({ data }: { data: SessionData }) {
               </>
             ) : (
               <>
-                <p className="ss-guide">{`No pasa nada: con ${answering.reps} de ${target}, la siguiente prueba va con menos peso.`}</p>
+                <p className="ss-guide">
+                  {weight - current.incrementKg < current.minKg
+                    ? `No pasa nada: con ${answering.reps} de ${target}. Este ejercicio no se puede aligerar más; si cuesta, después puedes cambiarlo por otro.`
+                    : `No pasa nada: con ${answering.reps} de ${target}, la siguiente prueba va con menos peso.`}
+                </p>
                 <button type="button" className="wz-cta" onClick={() => calibrate(0)} disabled={busy}>
                   Guardar la prueba
                 </button>
@@ -870,6 +919,16 @@ export function SessionRunner({ data }: { data: SessionData }) {
             <p className="ss-sets">{`Prueba ${n} de ${MAX_CALIBRATION_SETS} como máximo: haz ${target} repeticiones con este peso.`}</p>
           )}
           {grid}
+          {/* Peso corporal sin poder bajar más (D77): si la última prueba no llegó ni a la mitad, se ofrece
+              cambiarlo por otro ejercicio del mismo movimiento (por ejemplo, con máquina). */}
+          {stuck ? (
+            <Note>
+              {"Con el peso mínimo aún no llegas a la mitad. Puedes cambiarlo por otro del mismo movimiento. "}
+              <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("cambiar")}>
+                Ver alternativas
+              </button>
+            </Note>
+          ) : null}
           <div className="grid grid-cols-[1fr_auto] items-stretch gap-2">
             <div className="ss-stat">
               <span className="ss-stat-label">Peso de prueba</span>
@@ -935,6 +994,10 @@ export function SessionRunner({ data }: { data: SessionData }) {
         <SetGrid rows={setRows(ownSets, current.sets, null, current.lastTime)} noun="Serie" onEdit={openEdit} />
         <p className="ss-guide">
           <b>{`${current.sets} series de ${current.repMin} a ${current.repMax} repeticiones`}</b>{` con ${formatKg(current.loadKg)} kg. Para cuando aún te queden 2 o 3.`}
+          {/* Objetivo de repeticiones (decisión de Pablo del 09/12): solo texto; la precarga no cambia. */}
+          {current.levelUpFromKg === null && current.lastTime.length > 0 && current.reps < current.repMax
+            ? " Si te sobran, intenta una más que la última vez."
+            : null}
         </p>
         <div className="ss-stats">
           <div className="ss-stat">
@@ -978,6 +1041,14 @@ export function SessionRunner({ data }: { data: SessionData }) {
             +
           </button>
         </div>
+        {current.defaultIncrementKg > 0 ? (
+          <p className="m-0 text-[13px] text-muted-foreground">
+            {`Sube de ${formatKg(current.incrementKg)} en ${formatKg(current.incrementKg)} kg. `}
+            <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("incremento")}>
+              Cambiar
+            </button>
+          </p>
+        ) : null}
         <LightWarning view={current} />
         {rest}
         {errorNote}

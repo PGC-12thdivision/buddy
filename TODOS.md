@@ -45,7 +45,7 @@ Trabajo aplazado con su contexto, para retomarlo tras la entrega del bootcamp (c
 - **Qué:** hoy se muestran el día y el número de ejercicios; falta "Prensa a 50 kg".
 
 ### Variedad al rellenar huecos
-- **Qué:** las tres sesiones del plan de prueba empiezan por "Gemelo en máquina" (auditoría P3.6). Conviene ordenar los huecos para que un compuesto vaya antes que un aislamiento.
+- **Hecho (09/12, D76):** al generar el plan y al refiltrarlo (cambio de limitaciones o equipo), los compuestos van antes que los aislamientos y ningún aislamiento conserva el rango de fuerza. **Falta:** el check-in premium (`src/lib/ai/checkin.ts`) no reordena.
 
 ### Versión de Next.js
 - **Qué:** mantener Next en la última versión de parche de la línea 16.5.x (16.5.1 desde el 08/12/2026) y subir el parche en una rama propia, con build y tests, cuando salga uno nuevo.
