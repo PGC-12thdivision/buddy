@@ -93,6 +93,7 @@ Guardarraíles fijos:
 - Suelo: todos los grupos principales ≥2 veces/semana (recomendación principal ACSM 2026). Si el tiempo no da para 10 series/grupo/semana, se prioriza este suelo y se informa.
 - Techo: 20 series/grupo/semana (ACSM 2026: rendimientos decrecientes a partir de ~18–20).
 - Mínimo 2 series por ejercicio.
+- Compuestos primero: en cada sesión, los ejercicios multiarticulares van antes que los de aislamiento, y los complementos de brazo y core al final. En «Más fuerza», el principal es siempre un compuesto; si la IA elige un aislamiento, el código lo cambia por un compuesto posible de la región, y si no queda ninguno el hueco usa el rango normal (D76).
 - Esfuerzo objetivo: 2–3 repeticiones en reserva; nunca al fallo.
 - Las actividades declaradas en la pantalla 5 se pasan como contexto (p. ej., evitar pierna pesada tras el día de pádel).
 - Límite de generaciones por usuario; API key solo en servidor.
