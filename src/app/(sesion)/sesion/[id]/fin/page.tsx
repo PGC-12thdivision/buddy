@@ -6,11 +6,12 @@ import { EndPop } from "@/components/session/end-pop";
 import { loadActivePlan } from "@/lib/app/active-plan";
 import { loadSessionScope } from "@/lib/app/session-guard";
 import { exerciseHistory, formatKg, type LoggedSet } from "@/lib/domain/session";
+import { repWin } from "@/lib/domain/wins";
 import { createClient } from "@/lib/supabase/server";
 import { sessionUserId } from "@/lib/wizard/account";
 
 // Fin de sesión (diseño D7; dirección B, D59): la única portada de logro. Cifras de ejercicios y
-// series; cada subida de carga con su "NIVEL ARRIBA"; la Molestia y lo saltado, en una línea sobria
+// series; cada subida de carga con su "NIVEL ARRIBA" y, a igual carga, las repeticiones ganadas; la Molestia y lo saltado, en una línea sobria
 // y sin animación. La duración es la real, no la estimada.
 
 const COLUMNS = "session_id, exercise_id, set_index, weight_kg, reps, rir, status, created_at";
@@ -81,6 +82,12 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
     const [prev, last] = history.slice(-2);
     if (prev && last && history.length >= 2 && last.loadKg > prev.loadKg && prev.loadKg > 0) {
       wins.push({ key: exerciseId, title: `Nivel arriba +${formatKg(last.loadKg - prev.loadKg)}`, name: name(exerciseId), value: `${formatKg(prev.loadKg)} → ${formatKg(last.loadKg)} kg` });
+      continue;
+    }
+    // Mismo peso, más repeticiones que la vez anterior: es el progreso de las primeras semanas.
+    const reps = repWin(history);
+    if (reps) {
+      wins.push({ key: exerciseId, title: `+${reps.deltaReps} ${reps.deltaReps === 1 ? "repetición" : "repeticiones"}`, name: name(exerciseId), value: reps.loadKg > 0 ? `${formatKg(reps.loadKg)} kg` : "Mismo peso" });
     }
   }
   const next = plan && plan.sessions.length > 0 ? plan.sessions[(count ?? 0) % plan.sessions.length] : null;
