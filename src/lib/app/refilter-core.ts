@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exerciseCatalog, sanitizeEquipment } from "@/lib/catalog";
+import { equipmentForExperience } from "@/lib/domain/beginner";
 import { applyConstraints, orderSession, relaxIsolationStrength, setsPerSlot, type BuiltSession } from "@/lib/domain/plan-build";
 import type { SessionKind } from "@/lib/domain/template";
 import { planChanges, type PlanChange } from "@/lib/domain/exclusion-summary";
@@ -69,7 +70,7 @@ export async function refilterForUser(supabase: SupabaseClient<Database>, userId
     loadActivePlan(supabase, userId),
     supabase.from("health_profile").select("limitations").eq("user_id", userId).maybeSingle(),
     supabase.from("gym_profiles").select("equipment_type_ids").eq("user_id", userId).maybeSingle(),
-    supabase.from("onboarding_answers").select("minutes_per_session").eq("user_id", userId).maybeSingle(),
+    supabase.from("onboarding_answers").select("minutes_per_session, experience").eq("user_id", userId).maybeSingle(),
     exerciseCatalog(),
   ]);
   if (!plan) return { ok: false, error: "sin_plan" };
@@ -79,7 +80,11 @@ export async function refilterForUser(supabase: SupabaseClient<Database>, userId
     return { ok: false, error: "fallo" };
   }
 
-  const equipmentIds = sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]);
+  // Sin barra de dominadas ni paralelas para «nunca he entrenado» (D77), igual que al generar.
+  const equipmentIds = equipmentForExperience(
+    sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]),
+    answers.data?.experience,
+  );
   // Sin perfil de salud (consentimiento retirado) no hay limitaciones que aplicar.
   const limitations = (health.data?.limitations ?? []) as Joint[];
   const minutes = answers.data?.minutes_per_session ?? 45;

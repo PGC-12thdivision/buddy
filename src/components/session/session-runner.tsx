@@ -784,6 +784,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
     const target = current.calibration.targetReps;
     const rows = setRows(ownSets, current.sets, current.calibration);
     const grid = rows.length > 1 ? <SetGrid rows={rows} noun="Prueba" onEdit={openEdit} /> : null;
+    const lastProbe = ownSets.filter((s) => s.status === "hecha").at(-1);
+    const stuck = !!lastProbe && lastProbe.weightKg <= current.minKg && lastProbe.reps * 2 < target && current.alternatives.length > 0;
 
     if (answering) {
       const reached = answering.reps >= target;
@@ -834,7 +836,11 @@ export function SessionRunner({ data }: { data: SessionData }) {
               </>
             ) : (
               <>
-                <p className="ss-guide">{`No pasa nada: con ${answering.reps} de ${target}, la siguiente prueba va con menos peso.`}</p>
+                <p className="ss-guide">
+                  {weight - current.incrementKg < current.minKg
+                    ? `No pasa nada: con ${answering.reps} de ${target}. Este ejercicio no se puede aligerar más; si cuesta, después puedes cambiarlo por otro.`
+                    : `No pasa nada: con ${answering.reps} de ${target}, la siguiente prueba va con menos peso.`}
+                </p>
                 <button type="button" className="wz-cta" onClick={() => calibrate(0)} disabled={busy}>
                   Guardar la prueba
                 </button>
@@ -870,6 +876,16 @@ export function SessionRunner({ data }: { data: SessionData }) {
             <p className="ss-sets">{`Prueba ${n} de ${MAX_CALIBRATION_SETS} como máximo: haz ${target} repeticiones con este peso.`}</p>
           )}
           {grid}
+          {/* Peso corporal sin poder bajar más (D77): si la última prueba no llegó ni a la mitad, se ofrece
+              cambiarlo por otro ejercicio del mismo movimiento (por ejemplo, con máquina). */}
+          {stuck ? (
+            <Note>
+              {"Con el peso mínimo aún no llegas a la mitad. Puedes cambiarlo por otro del mismo movimiento. "}
+              <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("cambiar")}>
+                Ver alternativas
+              </button>
+            </Note>
+          ) : null}
           <div className="grid grid-cols-[1fr_auto] items-stretch gap-2">
             <div className="ss-stat">
               <span className="ss-stat-label">Peso de prueba</span>
