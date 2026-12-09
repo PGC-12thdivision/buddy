@@ -8,7 +8,7 @@ import { calibrationState, exerciseHistory, type LoggedSet } from "@/lib/domain/
 import type { EquipmentType, Experience, Joint } from "@/lib/domain/types";
 import type { Database } from "@/lib/supabase/types";
 import { loadSessionScope, type SlotRule } from "./session-guard";
-import { lastMarks, type LastMark } from "./set-rows";
+import { daysSinceLast, lastMarks, type LastMark } from "./set-rows";
 
 // Carga entera de la sesión del día al empezar (PRD §9; diseño D29; plan.md U7): ejercicios,
 // alternativas e historial. Todo con la sesión del usuario (RLS). La precarga de peso y repeticiones
@@ -44,6 +44,8 @@ export type ExerciseView = {
   lightWarning: string | null;
   // Última marca: series hechas la última sesión con este ejercicio (vacío si es la primera vez).
   lastTime: LastMark[];
+  // Días desde la última vez que lo hizo (null si nunca), para el aviso tras un parón.
+  daysSinceLast: number | null;
 };
 
 const LIGHT_WARNING_FALLBACK = "Este ejercicio implica un poco una zona que marcaste. Carga ligera y recorrido cómodo. Si notas dolor, para y márcalo como molestia.";
@@ -224,6 +226,7 @@ export async function loadSessionData(supabase: Client, userId: string, sessionI
       region: exercise.region,
       lightWarning: lightWarningFor(exercise, scope.limitations),
       lastTime: lastMarks(allSets, exercise.id, sessionId),
+      daysSinceLast: daysSinceLast(allSets, exercise.id, sessionId, new Date(scope.session.startedAt)),
     };
 
     // Sin carga fijada, o fijada en esta misma sesión: es su calibración (D63).

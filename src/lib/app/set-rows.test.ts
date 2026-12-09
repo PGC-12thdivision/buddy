@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatLast, calibrationAnswer, lastMarks, setRowLabel, setRows } from "./set-rows";
+import { beatLast, calibrationAnswer, daysSinceLast, lastMarks, setRowLabel, setRows } from "./set-rows";
 
 const set = (setIndex: number, weightKg: number, reps: number, rir: number | null = null, status: "hecha" | "saltada" | "detenida" = "hecha") => ({
   id: `s${setIndex}`,
@@ -96,5 +96,23 @@ describe("beatLast", () => {
     expect(beatLast({ weightKg: 50, reps: 10 }, 52.5, 8)).toBeNull();
     expect(beatLast({ weightKg: 50, reps: 10 }, 45, 12)).toBeNull();
     expect(beatLast(undefined, 50, 12)).toBeNull();
+  });
+});
+
+describe("daysSinceLast", () => {
+  const now = new Date("2026-12-20T10:00:00Z");
+  const row = (sessionId: string, createdAt: string, status: "hecha" | "saltada" | "detenida" = "hecha", exerciseId = "prensa") => ({ sessionId, exerciseId, status, createdAt });
+
+  it("cuenta días enteros desde la última serie hecha de otra sesión", () => {
+    expect(daysSinceLast([row("a", "2026-12-01T09:00:00Z"), row("b", "2026-12-05T11:00:00Z")], "prensa", "hoy", now)).toBe(14);
+  });
+
+  it("ignora la sesión de hoy, las series no hechas y otros ejercicios", () => {
+    const sets = [row("a", "2026-11-20T10:00:00Z"), row("hoy", "2026-12-20T09:00:00Z"), row("b", "2026-12-19T10:00:00Z", "saltada"), row("c", "2026-12-19T10:00:00Z", "hecha", "otro")];
+    expect(daysSinceLast(sets, "prensa", "hoy", now)).toBe(30);
+  });
+
+  it("sin historial devuelve null", () => {
+    expect(daysSinceLast([], "prensa", "hoy", now)).toBeNull();
   });
 });
