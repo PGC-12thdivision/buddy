@@ -90,7 +90,7 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
     const reps = repWin(history);
     // Perspectiva de subida con la regla de la doble progresión (PRD §10). Solo informa.
     const rule = scope.allowed.get(exerciseId);
-    const outlook = rule ? levelUpOutlook(history, rule.repMax) : null;
+    const outlook = rule ? levelUpOutlook(history, rule.repMax, state?.working_weight_kg != null ? Number(state.working_weight_kg) : null) : null;
     if (outlook === "sube") {
       wins.push({ key: exerciseId, title: "La próxima sube", name: name(exerciseId), value: "Máximo dos veces seguidas" });
     } else if (reps) {

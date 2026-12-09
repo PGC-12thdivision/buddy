@@ -26,7 +26,7 @@ export function repWin(history: readonly ExerciseSessionLog[]): RepWin | null {
 // llegó al máximo y falta la segunda. Solo informa: la carga la sigue calculando nextPrescription.
 export type LevelUpOutlook = "sube" | "a_un_paso" | null;
 
-export function levelUpOutlook(history: readonly ExerciseSessionLog[], repMax: number): LevelUpOutlook {
+export function levelUpOutlook(history: readonly ExerciseSessionLog[], repMax: number, workingLoadKg: number | null): LevelUpOutlook {
   if (history.at(-1)?.discomfort) return null;
   const sessions = history
     .map((s) => ({ ...s, reps: s.sets.filter((set) => !set.skipped).map((set) => set.reps) }))
@@ -35,6 +35,7 @@ export function levelUpOutlook(history: readonly ExerciseSessionLog[], repMax: n
   const atTop = (reps: number[]) => reps.every((r) => r >= repMax);
   if (!last || last.discomfort || !atTop(last.reps)) return null;
   const prev = sessions.at(-2);
-  if (prev && !prev.discomfort && prev.loadKg === last.loadKg && atTop(prev.reps)) return "sube";
+  // "Sube" solo si las dos fueron con el peso de trabajo guardado, como exige nextPrescription.
+  if (prev && !prev.discomfort && prev.loadKg === last.loadKg && last.loadKg === workingLoadKg && atTop(prev.reps)) return "sube";
   return "a_un_paso";
 }

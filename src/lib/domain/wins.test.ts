@@ -42,20 +42,24 @@ describe("repWin", () => {
 
 describe("levelUpOutlook", () => {
   it("dos sesiones al máximo con la misma carga: la próxima sube", () => {
-    expect(levelUpOutlook([log(50, [12, 12, 12]), log(50, [12, 12, 12])], 12)).toBe("sube");
+    expect(levelUpOutlook([log(50, [12, 12, 12]), log(50, [12, 12, 12])], 12, 50)).toBe("sube");
   });
 
   it("solo la última al máximo: a un paso", () => {
-    expect(levelUpOutlook([log(50, [11, 10, 10]), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
-    expect(levelUpOutlook([log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+    expect(levelUpOutlook([log(50, [11, 10, 10]), log(50, [12, 12, 12])], 12, 50)).toBe("a_un_paso");
+    expect(levelUpOutlook([log(50, [12, 12, 12])], 12, 50)).toBe("a_un_paso");
     // La anterior a otra carga no cuenta como primera.
-    expect(levelUpOutlook([log(45, [12, 12, 12]), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
+    expect(levelUpOutlook([log(45, [12, 12, 12]), log(50, [12, 12, 12])], 12, 50)).toBe("a_un_paso");
   });
 
   it("sin todas las series al máximo, o con Molestia, nada", () => {
-    expect(levelUpOutlook([log(50, [12, 12, 11])], 12)).toBeNull();
-    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true })], 12)).toBeNull();
-    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true }), log(50, [12, 12, 12])], 12)).toBe("a_un_paso");
-    expect(levelUpOutlook([], 12)).toBeNull();
+    expect(levelUpOutlook([log(50, [12, 12, 11])], 12, 50)).toBeNull();
+    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true })], 12, 50)).toBeNull();
+    expect(levelUpOutlook([log(50, [12, 12, 12], { discomfort: true }), log(50, [12, 12, 12])], 12, 50)).toBe("a_un_paso");
+    expect(levelUpOutlook([], 12, 50)).toBeNull();
+  });
+
+  it("si el peso de trabajo no es el de esas sesiones (cambio a mano), no promete subir", () => {
+    expect(levelUpOutlook([log(50, [12, 12, 12]), log(50, [12, 12, 12])], 12, 45)).toBe("a_un_paso");
   });
 });
