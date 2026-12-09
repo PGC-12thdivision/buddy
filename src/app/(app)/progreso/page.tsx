@@ -1,15 +1,17 @@
 import { AppScreen, WeekStrip } from "@/components/app/screen";
 import { CtaLink } from "@/components/wizard/ui";
 import { requireAppContext } from "@/lib/app/context";
+import { monthSummary } from "@/lib/domain/month-summary";
 import { exerciseHistory, formatKg, type LoggedSet } from "@/lib/domain/session";
 
 // Progreso (plan.md U6 y U7; dirección B, D59): portada con la mayor subida de carga, siempre con
 // datos reales (diseño D17: "PRENSA: +15 KG"), y la lista de cargas de trabajo por ejercicio. Las
-// gráficas completas son premium (D32) y llegan después de la línea de corte.
+// gráficas completas son premium (D32) y llegan después de la línea de corte. El resumen del mes
+// (sesiones, semanas con entreno y récords) es gratis (decisión de Pablo del 09/12).
 export default async function ProgresoPage() {
   const { supabase, userId, plan } = await requireAppContext();
   const [{ data: sessions }, { data: rows }, { data: states }, { data: exercises }] = await Promise.all([
-    supabase.from("workout_sessions").select("id").eq("user_id", userId).not("ended_at", "is", null).order("started_at"),
+    supabase.from("workout_sessions").select("id, started_at").eq("user_id", userId).not("ended_at", "is", null).order("started_at"),
     // Lo más reciente, por debajo del máximo de filas de la API (1000).
     supabase
       .from("set_logs")
@@ -62,6 +64,24 @@ export default async function ProgresoPage() {
       return { id: s.exercise_id, name: names.get(s.exercise_id) ?? s.exercise_id, first, now, gain: now - first, sessions: history.length };
     })
     .sort((a, b) => b.gain - a.gain || a.name.localeCompare(b.name, "es"));
+  // Resumen del mes, gratis (decisión de Pablo del 09/12), con las series cargadas arriba.
+  const now = new Date();
+  const month = monthSummary((sessions ?? []).map((s) => s.started_at), sets, now);
+  const monthName = new Intl.DateTimeFormat("es-ES", { month: "long", timeZone: "Europe/Madrid" }).format(now);
+  const recordNames = month.recordExerciseIds.map((id) => names.get(id) ?? id);
+  const monthRows = [
+    { label: "Sesiones", value: String(month.sessions), note: `el mes pasado, ${month.previousSessions}` },
+    {
+      label: "Semanas entrenando",
+      value: `${month.activeWeeks} de ${month.elapsedWeeks}`,
+      note: month.activeWeeks > 0 && month.activeWeeks === month.elapsedWeeks ? "ninguna en blanco" : "en lo que va de mes",
+    },
+    {
+      label: recordNames.length > 0 ? `Récords: ${recordNames.join(", ")}` : "Récords",
+      value: String(recordNames.length),
+      note: recordNames.length === 1 ? "ejercicio" : "ejercicios",
+    },
+  ];
   const best = items[0];
   const hero = best && best.gain > 0;
 
@@ -72,6 +92,25 @@ export default async function ProgresoPage() {
       subtitle={hero ? `De ${formatKg(best.first)} a ${formatKg(best.now)} kg desde tu calibración.` : "Las subidas llegan cuando completas el rango dos sesiones seguidas."}
       heroes={[hero ? { label: "Mayor subida", value: `+${formatKg(best.gain)}`, unit: "kg" } : { label: "Sesiones", value: String(order.length) }]}
     >
+      <section aria-labelledby="progreso-mes">
+        <h2 id="progreso-mes" className="wz-rule-title">
+          {`Tu ${monthName}`}
+        </h2>
+        <ul className="m-0 list-none p-0">
+          {monthRows.map((row, i) => (
+            <li key={row.label} className="wz-num-row">
+              <span className="wz-num" aria-hidden="true">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="min-w-0 font-bold">{row.label}</span>
+              <span className="wz-num-val">
+                <b data-numeric="">{row.value}</b>
+                <span>{row.note}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-labelledby="progreso-cargas">
         <h2 id="progreso-cargas" className="wz-rule-title">
           Tus cargas de trabajo
