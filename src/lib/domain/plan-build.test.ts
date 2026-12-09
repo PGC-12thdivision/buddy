@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assemblePlan, setsPerSlot } from "./plan-build";
+import { assemblePlan, isCompound, setsPerSlot } from "./plan-build";
 import { buildTemplate } from "./template";
 import { ALL_EQUIPMENT_IDS, CATALOG } from "./test-fixtures";
 import { validateVolume } from "./volume";
@@ -186,4 +186,71 @@ describe("ninguna sesión vacía (D68)", () => {
       }
     }
   }
+});
+
+// Decisión de Pablo del 09/12: el principal de «Más fuerza» es un compuesto y los compuestos van primero.
+describe("assemblePlan: principal compuesto y compuestos primero", () => {
+  const byId = new Map(CATALOG.map((e) => [e.id, e]));
+  const fuerza = () => {
+    const template = buildTemplate(3, "fuerza");
+    const choices = choose(template).map((s, i) => {
+      const c = [...s];
+      // La IA elige un aislamiento para el principal (primer hueco, empuje inferior).
+      if (template.sessions[i].slots[0].principal) c[c.indexOf("extension_cuadriceps")] = c[0];
+      c[0] = "extension_cuadriceps";
+      return c;
+    });
+    return ctx({ template, choices, focus: "fuerza" });
+  };
+
+  it("un aislamiento elegido como principal se cambia por un compuesto de la región, con 5 a 8 repeticiones", () => {
+    const result = assemblePlan(fuerza());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const session of result.plan.sessions) {
+      const first = session.slots[0];
+      expect(isCompound(byId.get(first.exerciseId!)!)).toBe(true);
+      expect(first).toMatchObject({ region: "empuje_inferior", repMin: 5, repMax: 8 });
+      // Ningún aislamiento lleva el rango de fuerza.
+      for (const slot of session.slots) {
+        const e = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
+        if (!e || !isCompound(e)) expect(slot.repMin).toBe(8);
+      }
+    }
+  });
+
+  it("sin ningún compuesto posible, el principal pierde el rango de fuerza", () => {
+    const result = assemblePlan({ ...fuerza(), limitations: ["rodilla"] });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const session of result.plan.sessions) {
+      for (const slot of session.slots) {
+        const e = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
+        if (!e || !isCompound(e)) expect(slot.repMin).toBe(8);
+      }
+    }
+  });
+
+  it("en cada sesión los compuestos van antes que los aislamientos, con posiciones seguidas", () => {
+    const base = ctx();
+    const choices = base.choices.map((s) => {
+      const c = [...s];
+      c[c.indexOf("extension_cuadriceps")] = c[0];
+      c[0] = "extension_cuadriceps";
+      return c;
+    });
+    const result = assemblePlan({ ...base, choices });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const session of result.plan.sessions) {
+      const ranks = session.slots.map((slot) => {
+        const e = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
+        return e && isCompound(e) ? 0 : 1;
+      });
+      expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+      expect(session.slots.map((s) => s.position)).toEqual(session.slots.map((_, i) => i));
+    }
+    // Sin «Más fuerza» no hay principal: el aislamiento elegido se respeta, solo cambia de orden.
+    expect(result.plan.sessions[0].slots.some((s) => s.exerciseId === "extension_cuadriceps")).toBe(true);
+  });
 });

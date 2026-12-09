@@ -1,6 +1,6 @@
 import { availableExercises, hasEquipment, isExcludedByLimitations } from "./exclusion";
 import { refilterPlan } from "./refilter";
-import { isExtraRegion, setsPerSlot, type SessionKind, type Template } from "./template";
+import { focusParams, isExtraRegion, setsPerSlot, type SessionKind, type Template } from "./template";
 import { MAIN_MUSCLE_GROUPS, type Exercise, type Focus, type HoleReason, type Joint, type Plan } from "./types";
 import { MAX_WEEKLY_SETS_PER_GROUP, MIN_SETS_PER_EXERCISE, validateVolume } from "./volume";
 
@@ -46,6 +46,48 @@ export { setsPerSlot };
 
 const LABELS: Record<SessionKind, string> = { cuerpo_completo: "Cuerpo completo", torso: "Torso", pierna: "Pierna" };
 
+// Patrones multiarticulares del catálogo (decisión de Pablo del 09/12, revisión de entrenamiento de la
+// beta). El resto (gemelo, extensión y flexión de rodilla, aperturas, elevaciones, pullover, cadera…)
+// son de aislamiento. Un patrón nuevo del catálogo cuenta como aislamiento hasta añadirlo aquí.
+export const COMPOUND_PATTERNS: ReadonlySet<string> = new Set([
+  "sentadilla",
+  "zancada",
+  "bisagra",
+  "empuje_horizontal",
+  "empuje_vertical",
+  "traccion_horizontal",
+  "traccion_vertical",
+  "fondos",
+]);
+export const isCompound = (exercise: Pick<Exercise, "pattern">) => COMPOUND_PATTERNS.has(exercise.pattern);
+
+// El principal de «Más fuerza» (5–8 repeticiones) tiene que ser un compuesto: si la IA eligió un
+// aislamiento, se cambia por el primer compuesto de la región que el usuario puede hacer (equipo y
+// limitaciones) y que no esté ya en la sesión. Determinista, sin otra llamada a la IA.
+function ensureCompoundPrincipal(slot: BuiltSlot, session: BuiltSlot[], offered: readonly Exercise[], limitations: readonly Joint[]) {
+  const current = offered.find((e) => e.id === slot.exerciseId);
+  if (!current || isCompound(current)) return;
+  const used = new Set(session.map((s) => s.exerciseId));
+  const swap = offered.find((e) => e.region === slot.region && isCompound(e) && !used.has(e.id) && !isExcludedByLimitations(e, limitations));
+  if (!swap) return;
+  slot.exerciseId = swap.id;
+  slot.pattern = swap.pattern;
+}
+
+// Compuestos primero, después aislamiento y al final los complementos de brazo y core. Orden estable:
+// dentro de cada grupo se respeta la plantilla, así que el principal sigue el primero.
+function orderSession(session: BuiltSession, byId: ReadonlyMap<string, Exercise>) {
+  const rank = (slot: BuiltSlot) => {
+    if (isExtraRegion(slot.region)) return 2;
+    const exercise = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
+    return exercise && isCompound(exercise) ? 0 : 1;
+  };
+  session.slots = session.slots
+    .map((slot, i) => ({ slot, i }))
+    .sort((a, b) => rank(a.slot) - rank(b.slot) || a.i - b.i)
+    .map(({ slot }, position) => ({ ...slot, position }));
+}
+
 export function assemblePlan(input: AssembleInput): AssembleResult {
   const { template, choices, catalog, equipmentIds, limitations, minutes, focus } = input;
   if (choices.length !== template.sessions.length || choices.some((c, i) => c.length !== template.sessions[i].slots.length)) {
@@ -55,6 +97,7 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
   // Catálogo que vio la IA: solo filtrado por equipo (KTD19).
   const offered = new Map(catalog.filter((e) => hasEquipment(e, equipmentIds)).map((e) => [e.id, e]));
   const sessions: BuiltSession[] = [];
+  const principals: (BuiltSlot | null)[] = [];
 
   for (const [index, session] of template.sessions.entries()) {
     // Las series de los huecos principales no cambian por los huecos extra de brazo o core, que
@@ -63,6 +106,7 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
     const sets = setsPerSlot(Math.max(mainCount, 1), minutes, focus);
     const used = new Set<string>();
     const slots: BuiltSlot[] = [];
+    let principal: BuiltSlot | null = null;
     for (const [slotIndex, slot] of session.slots.entries()) {
       const choice = choices[index][slotIndex];
       const regionPool = [...offered.values()].filter((e) => e.region === slot.region);
@@ -82,7 +126,7 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
       used.add(exercise.id);
       // En «Más fuerza», el principal lleva 2 o 3 series (PRD §7).
       const slotSets = extra ? slot.sets : slot.principal ? Math.min(sets, 3) : sets;
-      slots.push({
+      const built: BuiltSlot = {
         position: slots.length,
         region: slot.region,
         pattern: exercise.pattern,
@@ -90,13 +134,31 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
         sets: slotSets,
         repMin: slot.repMin,
         repMax: slot.repMax,
-      });
+      };
+      if (slot.principal) principal = built;
+      slots.push(built);
     }
+    // Tras validar la elección de la IA tal cual (catálogo cerrado), y antes de las limitaciones.
+    if (principal) ensureCompoundPrincipal(principal, slots, [...offered.values()], limitations);
     sessions.push({ dayIndex: index, kind: session.kind, label: LABELS[session.kind], slots });
+    principals.push(principal);
   }
 
   const result = applyConstraints(sessions, catalog, equipmentIds, limitations);
   if (!result.ok) return { ok: false, reason: "topes" };
+
+  // Si, tras las limitaciones, el principal no es un compuesto (no queda ninguno posible), pierde el
+  // rango de fuerza: nunca un aislamiento a 5–8 repeticiones.
+  const byId = new Map(catalog.map((e) => [e.id, e]));
+  const reps = focusParams(focus).reps;
+  for (const slot of principals) {
+    const exercise = slot?.exerciseId ? byId.get(slot.exerciseId) : undefined;
+    if (slot && (!exercise || !isCompound(exercise))) {
+      slot.repMin = reps.min;
+      slot.repMax = reps.max;
+    }
+  }
+  for (const session of sessions) orderSession(session, byId);
 
   return { ok: true, plan: { template: template.sessions[0].kind === "cuerpo_completo" ? "cuerpo_completo" : "torso_pierna", sessions } };
 }

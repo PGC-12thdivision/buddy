@@ -46,6 +46,7 @@ Reglas:
 - Usa solo IDs del catálogo recibido. No repitas un ejercicio dentro de la misma sesión.
 - Mantén exactamente el número de sesiones y de huecos, en el mismo orden.
 - Los huecos de región "brazo" o "core" son complementos al final de la sesión: elige ahí aislamiento de brazo o ejercicios de core de esa región.
+- Un hueco con "principal": true es el ejercicio principal de fuerza: elige un ejercicio multiarticular (sentadilla, prensa, zancada, press, remo, jalón, peso muerto), nunca gemelo, extensión de cuádriceps ni aperturas.
 - Prefiere máquinas y ejercicios fáciles de aprender; varía los ejercicios entre sesiones cuando el catálogo lo permita.
 - Si hay deportes, evita cargar en exceso los mismos grupos que ese deporte ya trabaja.
 - Cada grupo principal (pecho, espalda, hombros, cuadriceps, isquiotibiales, gluteos) debe aparecer en al menos 2 sesiones de la semana: usa el campo "grupos" de cada ejercicio.
