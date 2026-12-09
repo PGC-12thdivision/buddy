@@ -7,8 +7,9 @@ import { Icon, Note } from "@/components/wizard/ui";
 import { loadCheckinState, type CheckinState } from "@/lib/app/checkin-core";
 import { requireAppContext } from "@/lib/app/context";
 import { madridDayKey } from "@/lib/domain/ai-limits";
+import { loadUpcomingLoads } from "@/lib/app/session-data";
 import { madridWeekStart } from "@/lib/domain/checkin";
-import { estimatedMinutes } from "@/lib/domain/session";
+import { estimatedMinutes, formatKg } from "@/lib/domain/session";
 
 // Hoy (diseño D3, D17, D30; plan.md U6 y U7; dirección B, D59 y D62): portada con las cifras de la
 // sesión que toca, la tira de la semana y las filas numeradas. En escritorio, 2 columnas: la sesión
@@ -41,7 +42,8 @@ export default async function HoyPage() {
   const exercises = next.slots.filter((s) => s.exerciseId);
   const totalSets = exercises.reduce((sum, s) => sum + (s.sets ?? 0), 0);
 
-  const [{ count: thisWeek }, { data: open }, { data: states }, checkin, { data: lastEnded }] = await Promise.all([
+  const ruled = exercises.flatMap((s) => (s.exerciseId && s.repMin !== null && s.repMax !== null ? [{ exerciseId: s.exerciseId, repMin: s.repMin, repMax: s.repMax }] : []));
+  const [{ count: thisWeek }, { data: open }, { data: states }, checkin, loads, { data: lastEnded }] = await Promise.all([
     supabase
       .from("workout_sessions")
       .select("id", { count: "exact", head: true })
@@ -55,6 +57,8 @@ export default async function HoyPage() {
       .not("calibrated_at", "is", null)
       .in("exercise_id", exercises.map((s) => s.exerciseId as string)),
     loadCheckinState(supabase, userId, plan.daysPerWeek, premium),
+    // El peso que toca, con la misma regla que la sesión (sugerencia de carga gratis, D31).
+    loadUpcomingLoads(supabase, userId, ruled),
     supabase
       .from("workout_sessions")
       .select("started_at")
@@ -135,18 +139,30 @@ export default async function HoyPage() {
             La sesión
           </h2>
           <ol className="m-0 list-none p-0">
-            {exercises.map((slot, i) => (
-              <li key={slot.position} className="wz-num-row">
-                <span className="wz-num" aria-hidden="true">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="min-w-0 font-bold">{slot.exerciseName}</span>
-                <span className="wz-num-val">
-                  <b>{`${slot.sets} series`}</b>
-                  <span>{`${slot.repMin} a ${slot.repMax} reps`}</span>
-                </span>
-              </li>
-            ))}
+            {exercises.map((slot, i) => {
+              const kg = loads.get(slot.exerciseId as string) ?? null;
+              return (
+                <li key={slot.position} className="wz-num-row">
+                  <span className="wz-num" aria-hidden="true">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="min-w-0 font-bold">{slot.exerciseName}</span>
+                  <span className="wz-num-val">
+                    {kg !== null ? (
+                      <>
+                        <b data-numeric="">{`${formatKg(kg)} kg`}</b>
+                        <span>{`${slot.sets} × ${slot.repMin} a ${slot.repMax}`}</span>
+                      </>
+                    ) : (
+                      <>
+                        <b>{`${slot.sets} series`}</b>
+                        <span>{`${slot.repMin} a ${slot.repMax} reps`}</span>
+                      </>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
           {/* En móvil, el aviso va tras la lista: la sesión se ve antes del pliegue (auditoría de la dirección B). */}
           {calibration ? <div className="mt-4 lg:hidden">{calibrationNote}</div> : null}
