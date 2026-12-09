@@ -57,16 +57,17 @@ export default async function HoyPage() {
     loadCheckinState(supabase, userId, plan.daysPerWeek, premium),
     supabase
       .from("workout_sessions")
-      .select("ended_at")
+      .select("started_at")
       .eq("user_id", userId)
       .not("ended_at", "is", null)
-      .order("ended_at", { ascending: false })
+      .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
   // Ya entrenó hoy (hora de Madrid) y no hay otra abierta: Hoy lo reconoce en vez de pedir la
   // siguiente como si nada (mesa de expertos 09/12). La próxima sigue disponible si quiere adelantarla.
-  const doneToday = !open && !!lastEnded?.ended_at && madridDayKey(new Date(lastEnded.ended_at)) === madridDayKey(new Date());
+  // Se mira started_at, como el resto del historial (ended_at no se puede mover, D64).
+  const doneToday = !open && !!lastEnded && madridDayKey(new Date(lastEnded.started_at)) === madridDayKey(new Date());
   const calibrated = new Set((states ?? []).map((s) => s.exercise_id));
   const calibration = exercises.some((s) => !calibrated.has(s.exerciseId as string));
   const minutes = estimatedMinutes(totalSets);
