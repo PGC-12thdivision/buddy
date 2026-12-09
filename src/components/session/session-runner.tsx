@@ -5,7 +5,7 @@ import { anadirLimitacion, borrarSerie, cambiarIncremento, editarSerie, guardarS
 import { Chip, Icon, Note, SecondaryButton, TextButton } from "@/components/wizard/ui";
 import type { ExerciseView, SavedSet, SessionData, SessionSlotView } from "@/lib/app/session-data";
 import { loadReasonText } from "@/lib/app/load-reason";
-import { beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
+import { BREAK_NOTICE_DAYS, beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
 import { incrementChoices } from "@/lib/domain/increment";
 import { calibrationState, formatKg, MAX_CALIBRATION_SETS } from "@/lib/domain/session";
 import type { Joint } from "@/lib/domain/types";
@@ -1003,6 +1003,10 @@ export function SessionRunner({ data }: { data: SessionData }) {
               series dos sesiones seguidas.
             </span>
           </div>
+        ) : null}
+        {/* Vuelta tras un parón (decisión de Pablo del 09/12, B): solo aviso, la carga no cambia. */}
+        {doneCount === 0 && current.daysSinceLast !== null && current.daysSinceLast >= BREAK_NOTICE_DAYS ? (
+          <Note>{`Llevas ${current.daysSinceLast} días sin hacer este ejercicio. Si hoy te pesa, baja con −; lo que hagas cuenta igual.`}</Note>
         ) : null}
         <div className="ss-sets">
           <span>{`Serie ${Math.min(n, current.sets)} de ${current.sets}`}</span>

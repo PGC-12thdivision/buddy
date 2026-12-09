@@ -14,6 +14,25 @@ export type SetRow =
   | { n: number; state: "ahora"; last?: LastMark }
   | { n: number; state: "pendiente"; last?: LastMark };
 
+// Vuelta tras un parón (decisión de Pablo del 09/12, opción B): días desde la última serie hecha del
+// ejercicio fuera de la sesión de hoy. Solo sirve para avisar; la carga no cambia (guardarraíl 3).
+export const BREAK_NOTICE_DAYS = 14;
+
+export function daysSinceLast(
+  sets: readonly { sessionId: string; exerciseId: string; status: Logged["status"]; createdAt: string }[],
+  exerciseId: string,
+  todaySessionId: string,
+  now: Date,
+): number | null {
+  let last = -Infinity;
+  for (const s of sets) {
+    if (s.exerciseId !== exerciseId || s.sessionId === todaySessionId || s.status !== "hecha") continue;
+    last = Math.max(last, new Date(s.createdAt).getTime());
+  }
+  if (!Number.isFinite(last)) return null;
+  return Math.max(0, Math.floor((now.getTime() - last) / 86_400_000));
+}
+
 // Series hechas de la sesión anterior más reciente en la que se hizo el ejercicio, en orden.
 // `sets` llega del más antiguo al más reciente; las de la sesión de hoy no cuentan.
 export function lastMarks(
