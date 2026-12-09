@@ -74,9 +74,22 @@ function ensureCompoundPrincipal(slot: BuiltSlot, session: BuiltSlot[], offered:
   slot.pattern = swap.pattern;
 }
 
+// Si, tras las limitaciones o un refiltrado, un hueco con el rango de fuerza (5–8) no tiene un
+// compuesto (no queda ninguno posible), pasa al rango normal del foco: nunca un aislamiento a 5–8.
+export function relaxIsolationStrength(session: BuiltSession, byId: ReadonlyMap<string, Exercise>, focus: Focus) {
+  const reps = focusParams(focus).reps;
+  for (const slot of session.slots) {
+    const exercise = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
+    if (slot.repMin < reps.min && (!exercise || !isCompound(exercise))) {
+      slot.repMin = reps.min;
+      slot.repMax = reps.max;
+    }
+  }
+}
+
 // Compuestos primero, después aislamiento y al final los complementos de brazo y core. Orden estable:
 // dentro de cada grupo se respeta la plantilla, así que el principal sigue el primero.
-function orderSession(session: BuiltSession, byId: ReadonlyMap<string, Exercise>) {
+export function orderSession(session: BuiltSession, byId: ReadonlyMap<string, Exercise>) {
   const rank = (slot: BuiltSlot) => {
     if (isExtraRegion(slot.region)) return 2;
     const exercise = slot.exerciseId ? byId.get(slot.exerciseId) : undefined;
@@ -97,7 +110,6 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
   // Catálogo que vio la IA: solo filtrado por equipo (KTD19).
   const offered = new Map(catalog.filter((e) => hasEquipment(e, equipmentIds)).map((e) => [e.id, e]));
   const sessions: BuiltSession[] = [];
-  const principals: (BuiltSlot | null)[] = [];
 
   for (const [index, session] of template.sessions.entries()) {
     // Las series de los huecos principales no cambian por los huecos extra de brazo o core, que
@@ -141,24 +153,16 @@ export function assemblePlan(input: AssembleInput): AssembleResult {
     // Tras validar la elección de la IA tal cual (catálogo cerrado), y antes de las limitaciones.
     if (principal) ensureCompoundPrincipal(principal, slots, [...offered.values()], limitations);
     sessions.push({ dayIndex: index, kind: session.kind, label: LABELS[session.kind], slots });
-    principals.push(principal);
   }
 
   const result = applyConstraints(sessions, catalog, equipmentIds, limitations);
   if (!result.ok) return { ok: false, reason: "topes" };
 
-  // Si, tras las limitaciones, el principal no es un compuesto (no queda ninguno posible), pierde el
-  // rango de fuerza: nunca un aislamiento a 5–8 repeticiones.
   const byId = new Map(catalog.map((e) => [e.id, e]));
-  const reps = focusParams(focus).reps;
-  for (const slot of principals) {
-    const exercise = slot?.exerciseId ? byId.get(slot.exerciseId) : undefined;
-    if (slot && (!exercise || !isCompound(exercise))) {
-      slot.repMin = reps.min;
-      slot.repMax = reps.max;
-    }
+  for (const session of sessions) {
+    relaxIsolationStrength(session, byId, focus);
+    orderSession(session, byId);
   }
-  for (const session of sessions) orderSession(session, byId);
 
   return { ok: true, plan: { template: template.sessions[0].kind === "cuerpo_completo" ? "cuerpo_completo" : "torso_pierna", sessions } };
 }

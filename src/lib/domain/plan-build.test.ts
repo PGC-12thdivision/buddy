@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assemblePlan, isCompound, setsPerSlot } from "./plan-build";
+import { assemblePlan, isCompound, orderSession, relaxIsolationStrength, setsPerSlot } from "./plan-build";
 import { buildTemplate } from "./template";
 import { ALL_EQUIPMENT_IDS, CATALOG } from "./test-fixtures";
 import { validateVolume } from "./volume";
@@ -252,5 +252,43 @@ describe("assemblePlan: principal compuesto y compuestos primero", () => {
     }
     // Sin «Más fuerza» no hay principal: el aislamiento elegido se respeta, solo cambia de orden.
     expect(result.plan.sessions[0].slots.some((s) => s.exerciseId === "extension_cuadriceps")).toBe(true);
+  });
+});
+
+describe("orderSession (también tras el refiltrado)", () => {
+  const byId = new Map(CATALOG.map((e) => [e.id, e]));
+  const slot = (position: number, region: string, exerciseId: string | null, repMin = 8) => ({
+    position,
+    region,
+    pattern: exerciseId ? byId.get(exerciseId)!.pattern : region,
+    exerciseId,
+    sets: 3,
+    repMin,
+    repMax: repMin === 5 ? 8 : 12,
+  });
+
+  it("sube los compuestos, deja huecos y aislamientos detrás y renumera sin perder datos del hueco", () => {
+    const session = {
+      dayIndex: 0,
+      kind: "cuerpo_completo" as const,
+      label: "Cuerpo completo",
+      slots: [slot(0, "empuje_inferior", "extension_cuadriceps"), slot(1, "traccion_inferior", null), slot(2, "empuje_superior_horizontal", "press_pecho_maquina", 5)],
+    };
+    orderSession(session, byId);
+    expect(session.slots.map((s) => s.exerciseId)).toEqual(["press_pecho_maquina", "extension_cuadriceps", null]);
+    expect(session.slots.map((s) => s.position)).toEqual([0, 1, 2]);
+    expect(session.slots[0]).toMatchObject({ repMin: 5, repMax: 8, sets: 3 });
+  });
+
+  it("tras un refiltrado, un aislamiento que heredó el rango de fuerza pasa al rango normal; un compuesto lo conserva", () => {
+    const session = {
+      dayIndex: 0,
+      kind: "cuerpo_completo" as const,
+      label: "Cuerpo completo",
+      slots: [slot(0, "empuje_inferior", "extension_cuadriceps", 5), slot(1, "empuje_superior_horizontal", "press_pecho_maquina", 5)],
+    };
+    relaxIsolationStrength(session, byId, "fuerza");
+    expect(session.slots[0]).toMatchObject({ repMin: 8, repMax: 12 });
+    expect(session.slots[1]).toMatchObject({ repMin: 5, repMax: 8 });
   });
 });
