@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { anadirLimitacion, borrarSerie, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
+import { anadirLimitacion, borrarSerie, cambiarIncremento, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
 import { Chip, Icon, Note, SecondaryButton, TextButton } from "@/components/wizard/ui";
 import type { ExerciseView, SavedSet, SessionData, SessionSlotView } from "@/lib/app/session-data";
 import { beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
+import { incrementChoices } from "@/lib/domain/increment";
 import { calibrationState, formatKg, MAX_CALIBRATION_SETS } from "@/lib/domain/session";
 import type { Joint } from "@/lib/domain/types";
 import { JOINT_LABELS } from "@/lib/wizard/zones";
@@ -27,7 +28,7 @@ const ICONS = {
 
 type Toast = { text: string; undo?: () => void; key: number };
 type Pop = { title: string; sub: string; long?: boolean; key: number };
-type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar";
+type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar" | "incremento";
 // Serie hecha que se corrige en la hoja "Editar serie" (diseño D8).
 type Editing = { id: string; n: number; weight: number; reps: number; rir: number | null };
 const RIR_OPTIONS = [0, 1, 2, 3, 4] as const;
@@ -427,6 +428,23 @@ export function SessionRunner({ data }: { data: SessionData }) {
     setSheet(null);
   };
 
+  // Salto de carga del ejercicio (PRD §10): se guarda en el servidor y cambia los +/− desde ya y las
+  // próximas subidas. La carga de hoy no cambia.
+  const changeIncrement = async (kg: number) => {
+    if (!current || busy) return;
+    const index = queue[0];
+    setBusy(true);
+    const res = await cambiarIncremento({ sessionId: data.id, exerciseId: current.exerciseId, incrementKg: kg === current.defaultIncrementKg ? null : kg });
+    setBusy(false);
+    setSheet(null);
+    if (!res.ok) {
+      setError("No hemos podido cambiar el salto. Revisa la conexión y vuelve a intentarlo.");
+      return;
+    }
+    setSlots((all) => all.map((slot, i) => (i === index ? { ...slot, incrementKg: res.incrementKg } : slot)));
+    setToast({ text: `Hecho: ${current.name.toLowerCase()} sube de ${formatKg(res.incrementKg)} en ${formatKg(res.incrementKg)} kg.`, key: clock() });
+  };
+
   // --- Molestia (sin animación) --------------------------------------------------------------
   const closeSheet = useCallback(() => setSheet(null), []);
 
@@ -614,6 +632,19 @@ export function SessionRunner({ data }: { data: SessionData }) {
             Terminar
           </button>
           <TextButton onClick={closeSheet}>Seguir entrenando</TextButton>
+        </Sheet>
+      ) : null}
+      {sheet === "incremento" ? (
+        <Sheet title={`¿De cuánto en cuánto sube ${current.name.toLowerCase()}?`} onClose={closeSheet}>
+          <p>Elige el salto más pequeño que permite tu máquina o tus mancuernas. Cambia los botones +/− desde ya y las próximas subidas; el peso de hoy se queda igual.</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Salto de carga">
+            {incrementChoices(current.defaultIncrementKg).map((kg) => (
+              <Chip key={kg} pressed={current.incrementKg === kg} onToggle={() => (busy || current.incrementKg === kg ? undefined : changeIncrement(kg))}>
+                {kg === current.defaultIncrementKg ? `${formatKg(kg)} kg (por defecto)` : `${formatKg(kg)} kg`}
+              </Chip>
+            ))}
+          </div>
+          <TextButton onClick={closeSheet}>Cancelar</TextButton>
         </Sheet>
       ) : null}
       {sheet === "tecnica" ? (
@@ -1010,6 +1041,14 @@ export function SessionRunner({ data }: { data: SessionData }) {
             +
           </button>
         </div>
+        {current.defaultIncrementKg > 0 ? (
+          <p className="m-0 text-[13px] text-muted-foreground">
+            {`Sube de ${formatKg(current.incrementKg)} en ${formatKg(current.incrementKg)} kg. `}
+            <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("incremento")}>
+              Cambiar
+            </button>
+          </p>
+        ) : null}
         <LightWarning view={current} />
         {rest}
         {errorNote}

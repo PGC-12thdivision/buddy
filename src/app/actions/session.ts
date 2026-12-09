@@ -8,6 +8,7 @@ import { loadSessionScope, type SessionScope } from "@/lib/app/session-guard";
 import { refilterForUser } from "@/lib/app/refilter-core";
 import type { PlanChange } from "@/lib/domain/exclusion-summary";
 import { calibrationStartLoad } from "@/lib/domain/calibration";
+import { isAllowedIncrement } from "@/lib/domain/increment";
 import { calibrationState, isRepeatedDiscomfort, workingWeightAfter, type CalibrationState, type LoggedSet } from "@/lib/domain/session";
 import { JOINTS, type Experience, type Joint } from "@/lib/domain/types";
 import { logError } from "@/lib/log";
@@ -257,6 +258,60 @@ export async function borrarSerie(input: unknown): Promise<SerieResult> {
   }
   const calibration = row && row.rir !== null ? await syncCalibration(supabase, userId, scope, row.exercise_id) : null;
   return { ok: true, calibration };
+}
+
+// --- Incremento por ejercicio ----------------------------------------------------------------
+
+const incrementoSchema = z.object({
+  sessionId: uuid,
+  exerciseId: z.string().min(1).max(80),
+  // null vuelve al salto por defecto del equipo.
+  incrementKg: z.number().refine(isAllowedIncrement).nullable(),
+});
+
+export type IncrementoResult = { ok: true; incrementKg: number } | Fail<"no_valido" | "cerrada" | "calibrando" | "fallo">;
+
+// Cambia de cuánto en cuánto sube la carga de un ejercicio (PRD §10). No toca la carga de trabajo:
+// solo el salto de las próximas subidas y de los botones +/−. No se cambia en plena calibración,
+// porque la calibración ya en curso se calcula con el salto con el que empezó.
+export async function cambiarIncremento(input: unknown): Promise<IncrementoResult> {
+  const parsed = incrementoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "no_valido" };
+  const { supabase, userId } = await claims();
+  if (!userId) return { ok: false, error: "sin_sesion" };
+  const v = parsed.data;
+
+  const scope = await loadSessionScope(supabase, userId, v.sessionId);
+  if (!scope) return { ok: false, error: "no_valido" };
+  if (!scope.session.open) return { ok: false, error: "cerrada" };
+  if (!scope.allowed.has(v.exerciseId)) return { ok: false, error: "no_valido" };
+  const exercise = scope.catalog.find((e) => e.id === v.exerciseId);
+  if (!exercise) return { ok: false, error: "no_valido" };
+
+  const [equipment, state] = await Promise.all([
+    supabase.from("equipment_types").select("increment_kg").eq("id", exercise.equipmentTypeId).maybeSingle(),
+    supabase.from("exercise_state").select("calibrated_at").eq("user_id", userId).eq("exercise_id", v.exerciseId).maybeSingle(),
+  ]);
+  const defaultKg = Number(equipment.data?.increment_kg ?? 0);
+  // Equipo sin carga: no hay salto que cambiar.
+  if (!equipment.data || defaultKg <= 0) return { ok: false, error: "no_valido" };
+  const calibratedAt = state.data?.calibrated_at;
+  if (!calibratedAt || new Date(calibratedAt) >= new Date(scope.session.startedAt)) return { ok: false, error: "calibrando" };
+
+  // Solo la columna del salto: no se pisa la carga de trabajo ni la fecha de calibración (la fila
+  // existe, porque el ejercicio ya está calibrado).
+  // La escribe el servidor (el usuario no tiene permiso de escritura en exercise_state).
+  const override = v.incrementKg === null || v.incrementKg === defaultKg ? null : v.incrementKg;
+  const { error } = await createAdminClient()
+    .from("exercise_state")
+    .update({ increment_kg_override: override })
+    .eq("user_id", userId)
+    .eq("exercise_id", v.exerciseId);
+  if (error) {
+    logError("cambiar_incremento", error);
+    return { ok: false, error: "fallo" };
+  }
+  return { ok: true, incrementKg: override ?? defaultKg };
 }
 
 // --- Molestia --------------------------------------------------------------------------------

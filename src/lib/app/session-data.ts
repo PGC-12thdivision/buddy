@@ -24,6 +24,8 @@ export type ExerciseView = {
   repMin: number;
   repMax: number;
   incrementKg: number;
+  // Salto por defecto del tipo de equipo (0 si no lleva carga); el usuario puede cambiar el suyo (PRD §10).
+  defaultIncrementKg: number;
   minKg: number;
   // Calibración (PRD §8; D63): ejercicio sin carga fijada. Objetivo de repeticiones y carga de inicio.
   calibration: null | { targetReps: number; startLoadKg: number };
@@ -213,6 +215,7 @@ export async function loadSessionData(supabase: Client, userId: string, sessionI
       repMin: rule.repMin,
       repMax: rule.repMax,
       incrementKg: increment,
+      defaultIncrementKg: eq.incrementKg,
       minKg: eq.minKg,
       technique: exercise.technique,
       pattern: exercise.pattern,
