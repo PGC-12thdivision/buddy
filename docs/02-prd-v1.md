@@ -169,7 +169,7 @@ Registro con un toque desde inicio: tipo (catálogo), duración, esfuerzo percib
 | Registro de sesiones, historial, hacer después/sustituir/saltar | ✓ | ✓ |
 | **Sugerencia de carga diaria** (doble progresión) | ✓ (D31) | ✓ |
 | Funciones con IA de la sección 11 (coach, estancamiento, semana adaptada, sesión exprés, pregúntale) | — | ✓ |
-| Gráficas de progreso | Básica: peso de trabajo por ejercicio, últimas 8 semanas | Completas: historial completo, series por grupo frente al objetivo, constancia y mejores series (D40) |
+| Gráficas de progreso | Básica: peso de trabajo por ejercicio, últimas 8 semanas, y resumen del mes sin gráficas: sesiones frente al mes anterior, semanas con entreno y récords (D79) | Completas: historial completo, series por grupo frente al objetivo, constancia y mejores series (D40) |
 
 - Prueba premium de 14 días desde el registro, mantenida en el MVP (D36). "Es premium" sale de una única función con dos entradas: el reloj de la prueba y `subscription_status`.
 - Stripe en modo test: Checkout → webhook → `subscription_status` en Supabase → acceso inmediato; error claro si falla. Solo mensual en el MVP.
