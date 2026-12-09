@@ -1,4 +1,5 @@
 import type { ExerciseSessionLog } from "@/lib/domain/progression";
+import type { LoggedSet } from "@/lib/domain/session";
 
 // Logro de repeticiones (mesa de expertos 09/12): con doble progresión, el progreso de las primeras
 // semanas son repeticiones al mismo peso, no kilos. Compara la última sesión de un ejercicio con la
@@ -38,4 +39,31 @@ export function levelUpOutlook(history: readonly ExerciseSessionLog[], repMax: n
   // "Sube" solo si las dos fueron con el peso de trabajo guardado, como exige nextPrescription.
   if (prev && !prev.discomfort && prev.loadKg === last.loadKg && last.loadKg === workingLoadKg && atTop(prev.reps)) return "sube";
   return "a_un_paso";
+}
+
+// Récord personal (benchmark 09/12: Hevy, Strong y Fitbod celebran récords al acabar). La mejor serie
+// hecha hoy de un ejercicio, por peso y, a igual peso, por repeticiones, frente a todas las series
+// hechas antes. Sin historial previo no hay récord: la primera vez no se compara con nada. Con peso
+// corporal (0 kg) cuentan las repeticiones. Solo celebra: no prescribe ni toca cargas (guardarraíl 3).
+export type PersonalRecord = { weightKg: number; reps: number };
+
+type RecordSet = Pick<LoggedSet, "sessionId" | "exerciseId" | "weightKg" | "reps" | "status">;
+
+const better = (a: PersonalRecord, b: PersonalRecord) => a.weightKg > b.weightKg || (a.weightKg === b.weightKg && a.reps > b.reps);
+
+function best(sets: readonly RecordSet[]): PersonalRecord | null {
+  let top: PersonalRecord | null = null;
+  for (const s of sets) {
+    if (s.status !== "hecha" || s.reps <= 0) continue;
+    const candidate = { weightKg: s.weightKg, reps: s.reps };
+    if (!top || better(candidate, top)) top = candidate;
+  }
+  return top;
+}
+
+export function personalRecord(sets: readonly RecordSet[], exerciseId: string, sessionId: string): PersonalRecord | null {
+  const own = sets.filter((s) => s.exerciseId === exerciseId);
+  const today = best(own.filter((s) => s.sessionId === sessionId));
+  const before = best(own.filter((s) => s.sessionId !== sessionId));
+  return today && before && better(today, before) ? today : null;
 }

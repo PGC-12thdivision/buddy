@@ -7,12 +7,12 @@ import { loadActivePlan } from "@/lib/app/active-plan";
 import { loadUpcomingLoads } from "@/lib/app/session-data";
 import { loadSessionScope } from "@/lib/app/session-guard";
 import { exerciseHistory, formatKg, type LoggedSet } from "@/lib/domain/session";
-import { levelUpOutlook, repWin } from "@/lib/domain/wins";
+import { levelUpOutlook, personalRecord, repWin } from "@/lib/domain/wins";
 import { createClient } from "@/lib/supabase/server";
 import { sessionUserId } from "@/lib/wizard/account";
 
 // Fin de sesión (diseño D7; dirección B, D59): la única portada de logro. Cifras de ejercicios y
-// series; cada subida de carga con su "NIVEL ARRIBA" y, a igual carga, las repeticiones ganadas; la Molestia y lo saltado, en una línea sobria
+// series; cada subida de carga con su "NIVEL ARRIBA", los récords personales y, a igual carga, las repeticiones ganadas; la Molestia y lo saltado, en una línea sobria
 // y sin animación. La duración es la real, no la estimada.
 
 const COLUMNS = "session_id, exercise_id, set_index, weight_kg, reps, rir, status, created_at";
@@ -92,8 +92,19 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
     // Perspectiva de subida con la regla de la doble progresión (PRD §10). Solo informa.
     const rule = scope.allowed.get(exerciseId);
     const outlook = rule ? levelUpOutlook(history, rule.repMax, state?.working_weight_kg != null ? Number(state.working_weight_kg) : null) : null;
+    // Récord personal frente a las series cargadas arriba (las 900 más recientes: en la beta, todo el
+    // historial; con años de uso habría que guardar el récord aparte) (benchmark 09/12). Va después de "La próxima sube",
+    // que dice más, y antes de las repeticiones ganadas, que quedan incluidas en el récord.
+    const record = personalRecord(sets, exerciseId, id);
     if (outlook === "sube") {
       wins.push({ key: exerciseId, title: "La próxima sube", name: name(exerciseId), value: "Máximo dos veces seguidas" });
+    } else if (record) {
+      wins.push({
+        key: exerciseId,
+        title: outlook === "a_un_paso" ? "Récord, a un paso de subir" : "Récord personal",
+        name: name(exerciseId),
+        value: record.weightKg > 0 ? `${formatKg(record.weightKg)} kg × ${record.reps}` : `${record.reps} reps`,
+      });
     } else if (reps) {
       wins.push({
         key: exerciseId,
