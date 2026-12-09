@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exerciseCatalog, sanitizeEquipment } from "@/lib/catalog";
-import { applyConstraints, setsPerSlot, type BuiltSession } from "@/lib/domain/plan-build";
+import { applyConstraints, orderSession, relaxIsolationStrength, setsPerSlot, type BuiltSession } from "@/lib/domain/plan-build";
 import type { SessionKind } from "@/lib/domain/template";
 import { planChanges, type PlanChange } from "@/lib/domain/exclusion-summary";
 import type { Focus, Joint } from "@/lib/domain/types";
@@ -98,6 +98,13 @@ export async function refilterForUser(supabase: SupabaseClient<Database>, userId
   if (before === after) return { ok: true, changed: 0, holes, changes: [] };
   // Lista antes → después para el aviso de Ajustes (dictamen del 20/11): solo vive en esta respuesta.
   const changes = planChanges(beforeIds, sessions.flatMap((s) => s.slots.map((slot) => slot.exerciseId)), catalog, limitations);
+  // Solo si algo cambió, y después de contar los cambios (que comparan hueco a hueco): compuestos
+  // primero y ningún aislamiento a 5–8, como al generar el plan (D76). Un plan que no cambia no se reordena ni se guarda.
+  const byId = new Map(catalog.map((e) => [e.id, e]));
+  for (const session of sessions) {
+    relaxIsolationStrength(session, byId, plan.focus as Focus);
+    orderSession(session, byId);
+  }
 
   const saved = await createAdminClient().rpc("save_plan", {
     p_user: userId,
