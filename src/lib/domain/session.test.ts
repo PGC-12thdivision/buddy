@@ -80,8 +80,9 @@ describe("calibrationState", () => {
     expect(calibrationState([cal(1, 5, 3, 6)], 5, 10, jalon)).toEqual({ done: false, nextSetIndex: 2, nextLoadKg: 5 });
   });
 
-  it("la tercera serie fija su carga pase lo que pase", () => {
-    expect(calibrationState([cal(1, 25, 4), cal(2, 27.5, 4), cal(3, 30, 0)], 25, 10, jalon)).toEqual({ done: true, fixedLoadKg: 30 });
+  it("la tercera serie siempre fija: su carga si queda reserva, un salto menos si llega al fallo (D75)", () => {
+    expect(calibrationState([cal(1, 25, 4), cal(2, 27.5, 4), cal(3, 30, 3)], 25, 10, jalon)).toEqual({ done: true, fixedLoadKg: 30 });
+    expect(calibrationState([cal(1, 25, 4), cal(2, 27.5, 4), cal(3, 30, 0)], 25, 10, jalon)).toEqual({ done: true, fixedLoadKg: 27.5 });
   });
 
   it("recalcula en orden de serie aunque lleguen desordenadas", () => {
