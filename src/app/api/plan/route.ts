@@ -5,6 +5,7 @@ import type { Days } from "@/lib/domain/template";
 import type { Focus, Joint } from "@/lib/domain/types";
 import { createClient } from "@/lib/supabase/server";
 import { hasActiveConsent, sessionUserId } from "@/lib/wizard/account";
+import { equipmentForExperience } from "@/lib/domain/beginner";
 
 // POST /api/plan: genera el plan inicial con IA (plan.md U5; diagrama "Generación del plan").
 // Frontera de autorización (KTD15): sesión, consentimiento vigente y cribado superado leídos aquí;
@@ -33,9 +34,10 @@ export async function POST() {
   if (!answers.data || !gym.data) return reply("incompleto", 409);
 
   const catalog = await exerciseCatalog();
-  const equipmentIds = sanitizeEquipment(
-    gym.data.equipment_type_ids,
-    [...new Set(catalog.map((e) => e.equipmentTypeId))],
+  // Sin barra de dominadas ni paralelas para «nunca he entrenado» (D77).
+  const equipmentIds = equipmentForExperience(
+    sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]),
+    answers.data.experience,
   );
   if (equipmentIds.length === 0) return reply("incompleto", 409);
 

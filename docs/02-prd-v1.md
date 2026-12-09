@@ -103,6 +103,7 @@ Guardarraíles fijos:
 2. Tras cada serie: "¿Cuántas más podrías haber hecho?" (0 · 1 · 2 · 3 · 4+).
 3. 4+ → sube un incremento; 0–1 o no llega a las repeticiones → baja uno; 2–3 → carga fijada.
 4. Máximo 3 series de calibración por ejercicio. La tercera siempre fija la carga; si llega al fallo (0–1 o no llega a las repeticiones), fija un incremento menos (D75).
+5. Peso corporal (dominadas, fondos con 0 kg de lastre): si una prueba con el peso mínimo no llega a la mitad de las repeticiones, la app ofrece cambiarlo por otro del mismo movimiento. Con «nunca he entrenado», el plan no usa la barra de dominadas ni las paralelas (D77).
 
 Interfaz propia, distinta de la sesión normal. Criterio 2–3 RIR según ACSM 2026, que advierte que no hay evidencia para fijar objetivos exactos de RIR (es orientativo).
 

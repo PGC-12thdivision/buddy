@@ -17,6 +17,7 @@ import { accountProgress, hasActiveConsent, sessionUserId } from "@/lib/wizard/a
 import { answersSchema, DAYS_OPTIONS, FOCUS_OPTIONS } from "@/lib/wizard/answers";
 import { nextScreenForAccount } from "@/lib/wizard/progress";
 import { parseBetaUntil, trialEndWithBeta } from "@/lib/domain/beta";
+import { equipmentForExperience } from "@/lib/domain/beginner";
 
 // Ajustes (plan.md U11; diseño D15, D26/D43; KTD15–KTD17). Cada acción saca el user_id de los
 // claims, valida la entrada con zod y registra solo códigos fijos. Las limitaciones nunca salen en
@@ -135,7 +136,7 @@ export async function cambiarFocoDias(input: unknown): Promise<FocoDiasResult> {
   const [consent, health, answers, gym, account] = await Promise.all([
     hasActiveConsent(supabase, userId),
     supabase.from("health_profile").select("limitations").eq("user_id", userId).maybeSingle(),
-    supabase.from("onboarding_answers").select("focus, days_per_week, minutes_per_session, sports").eq("user_id", userId).maybeSingle(),
+    supabase.from("onboarding_answers").select("focus, days_per_week, minutes_per_session, sports, experience").eq("user_id", userId).maybeSingle(),
     supabase.from("gym_profiles").select("equipment_type_ids").eq("user_id", userId).maybeSingle(),
     supabase.from("account_status").select("trial_ends_at, subscription_status").eq("user_id", userId).maybeSingle(),
   ]);
@@ -148,7 +149,11 @@ export async function cambiarFocoDias(input: unknown): Promise<FocoDiasResult> {
   if (current.focus === focus && current.days_per_week === daysPerWeek) return { ok: false, error: "sin_cambios" };
 
   const catalog = await exerciseCatalog();
-  const equipmentIds = sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]);
+  // Sin barra de dominadas ni paralelas para «nunca he entrenado» (D77).
+  const equipmentIds = equipmentForExperience(
+    sanitizeEquipment(gym.data.equipment_type_ids, [...new Set(catalog.map((e) => e.equipmentTypeId))]),
+    answers.data.experience,
+  );
   if (equipmentIds.length === 0) return { ok: false, error: "incompleto" };
 
   const now = new Date();
