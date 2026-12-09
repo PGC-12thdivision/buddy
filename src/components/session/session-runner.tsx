@@ -27,7 +27,7 @@ const ICONS = {
 
 type Toast = { text: string; undo?: () => void; key: number };
 type Pop = { title: string; sub: string; long?: boolean; key: number };
-type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar";
+type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar";
 // Serie hecha que se corrige en la hoja "Editar serie" (diseño D8).
 type Editing = { id: string; n: number; weight: number; reps: number; rir: number | null };
 const RIR_OPTIONS = [0, 1, 2, 3, 4] as const;
@@ -605,6 +605,15 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <TextButton onClick={closeSheet}>Cancelar</TextButton>
         </Sheet>
       ) : null}
+      {sheet === "terminar" ? (
+        <Sheet title="¿Terminar la sesión ahora?" onClose={closeSheet}>
+          <p>{`Te ${queue.length === 1 ? "queda 1 ejercicio" : `quedan ${queue.length} ejercicios`}. Lo que ya has hecho se guarda; lo que quede no cuenta y no penaliza.`}</p>
+          <button type="button" className="wz-cta" onClick={finish} disabled={finishing}>
+            Terminar
+          </button>
+          <TextButton onClick={closeSheet}>Seguir entrenando</TextButton>
+        </Sheet>
+      ) : null}
       {sheet === "tecnica" ? (
         <Sheet title={`Cómo se hace: ${current.name.toLowerCase()}`} onClose={closeSheet}>
           <HowTo view={current} />
@@ -770,7 +779,8 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <SecondaryButton onClick={() => setSheet("cambiar")} disabled={ownSets.length > 0}>
             Cambiar ejercicio
           </SecondaryButton>
-          <TextButton onClick={finish}>Terminar la sesión ahora</TextButton>
+          {/* Con series ya hechas, un toque por error cerraría la sesión: se confirma (mesa de expertos 09/12). */}
+          <TextButton onClick={saved.some((s) => s.status === "hecha") ? () => setSheet("terminar") : finish}>Terminar la sesión ahora</TextButton>
         </div>
         {overlays}
       </>
