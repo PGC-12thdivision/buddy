@@ -935,6 +935,10 @@ export function SessionRunner({ data }: { data: SessionData }) {
         <SetGrid rows={setRows(ownSets, current.sets, null, current.lastTime)} noun="Serie" onEdit={openEdit} />
         <p className="ss-guide">
           <b>{`${current.sets} series de ${current.repMin} a ${current.repMax} repeticiones`}</b>{` con ${formatKg(current.loadKg)} kg. Para cuando aún te queden 2 o 3.`}
+          {/* Objetivo de repeticiones (decisión de Pablo del 09/12): solo texto; la precarga no cambia. */}
+          {current.levelUpFromKg === null && current.lastTime.length > 0 && current.reps < current.repMax
+            ? " Si te sobran, intenta una más que la última vez."
+            : null}
         </p>
         <div className="ss-stats">
           <div className="ss-stat">
