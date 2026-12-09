@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CatalogExercise } from "@/lib/catalog";
 import { calibrationStartLoad } from "@/lib/domain/calibration";
 import { lightMatches } from "@/lib/domain/exclusion";
-import { nextPrescription } from "@/lib/domain/progression";
+import { prescribe, type LoadReason } from "@/lib/domain/progression";
 import { calibrationState, exerciseHistory, type LoggedSet } from "@/lib/domain/session";
 import type { EquipmentType, Experience, Joint } from "@/lib/domain/types";
 import type { Database } from "@/lib/supabase/types";
@@ -34,6 +34,8 @@ export type ExerciseView = {
   reps: number;
   // Subida de carga por doble progresión ("NIVEL ARRIBA"), con la carga anterior.
   levelUpFromKg: number | null;
+  // Motivo de la precarga («¿Por qué este peso?»), de la misma regla que la carga. null en calibración.
+  loadReason: LoadReason | null;
   // Técnica del catálogo (1–2 frases) y patrón y región, que eligen el dibujo de técnica.
   technique: string | null;
   pattern: string;
@@ -89,7 +91,7 @@ function workingPrescription(
   machine: EquipmentType,
 ) {
   const history = exerciseHistory(sets, exerciseId, sessionOrder, discomfortSessions);
-  return nextPrescription({ currentLoadKg, repRange: { min: rule.repMin, max: rule.repMax }, history }, machine);
+  return prescribe({ currentLoadKg, repRange: { min: rule.repMin, max: rule.repMax }, history }, machine);
 }
 
 // Carga que toca en la próxima sesión, fuera de ella (Hoy y fin de sesión; mesa de expertos 09/12).
@@ -232,12 +234,19 @@ export async function loadSessionData(supabase: Client, userId: string, sessionI
       const own = allSets.filter((s) => s.sessionId === sessionId && s.exerciseId === exercise.id && s.status === "hecha");
       const cal = calibrationState(own, startLoadKg, targetReps, machine);
       const loadKg = cal.done ? cal.fixedLoadKg : cal.nextLoadKg;
-      return { ...base, calibration: { targetReps, startLoadKg }, loadKg, reps: targetReps, levelUpFromKg: null };
+      return { ...base, calibration: { targetReps, startLoadKg }, loadKg, reps: targetReps, levelUpFromKg: null, loadReason: null };
     }
 
     const current = Number(state.working_weight_kg);
     const next = workingPrescription(current, rule, allSets, exercise.id, sessionOrder, marksByExercise.get(exercise.id) ?? new Set(), machine);
-    return { ...base, calibration: null, loadKg: next.loadKg, reps: next.reps, levelUpFromKg: next.loadKg > current ? current : null };
+    return {
+      ...base,
+      calibration: null,
+      loadKg: next.loadKg,
+      reps: next.reps,
+      levelUpFromKg: next.loadKg > current ? current : null,
+      loadReason: next.reason,
+    };
   };
 
   const slots: SessionSlotView[] = [];
