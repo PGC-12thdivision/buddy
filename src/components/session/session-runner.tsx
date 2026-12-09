@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type 
 import { anadirLimitacion, borrarSerie, cambiarIncremento, editarSerie, guardarSerie, marcarMolestia, terminarSesion, type SerieResult } from "@/app/actions/session";
 import { Chip, Icon, Note, SecondaryButton, TextButton } from "@/components/wizard/ui";
 import type { ExerciseView, SavedSet, SessionData, SessionSlotView } from "@/lib/app/session-data";
+import { loadReasonText } from "@/lib/app/load-reason";
 import { beatLast, setRowLabel, setRows, type SetRow } from "@/lib/app/set-rows";
 import { incrementChoices } from "@/lib/domain/increment";
 import { calibrationState, formatKg, MAX_CALIBRATION_SETS } from "@/lib/domain/session";
@@ -28,7 +29,7 @@ const ICONS = {
 
 type Toast = { text: string; undo?: () => void; key: number };
 type Pop = { title: string; sub: string; long?: boolean; key: number };
-type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar" | "incremento";
+type SheetKind = null | "molestia" | "repetida" | "cambiar" | "tecnica" | "editar" | "terminar" | "incremento" | "porque";
 // Serie hecha que se corrige en la hoja "Editar serie" (diseño D8).
 type Editing = { id: string; n: number; weight: number; reps: number; rir: number | null };
 const RIR_OPTIONS = [0, 1, 2, 3, 4] as const;
@@ -634,6 +635,22 @@ export function SessionRunner({ data }: { data: SessionData }) {
           <TextButton onClick={closeSheet}>Seguir entrenando</TextButton>
         </Sheet>
       ) : null}
+      {sheet === "porque" && current.loadReason ? (
+        <Sheet title={`Por qué ${current.loadKg > 0 ? `${formatKg(current.loadKg)} kg` : "este peso"}`} onClose={closeSheet}>
+          <p>
+            {loadReasonText({
+              reason: current.loadReason,
+              loadKg: current.loadKg,
+              levelUpFromKg: current.levelUpFromKg,
+              repMin: current.repMin,
+              repMax: current.repMax,
+              incrementKg: current.incrementKg,
+            })}
+          </p>
+          <p>Lo calcula una regla fija con lo que registras, no la IA. Si hoy pesa demasiado, baja con − sin problema.</p>
+          <SecondaryButton onClick={closeSheet}>Entendido</SecondaryButton>
+        </Sheet>
+      ) : null}
       {sheet === "incremento" ? (
         <Sheet title={`¿De cuánto en cuánto sube ${current.name.toLowerCase()}?`} onClose={closeSheet}>
           <p>Elige el salto más pequeño que permite tu máquina o tus mancuernas. Cambia los botones +/− desde ya y las próximas subidas; el peso de hoy se queda igual.</p>
@@ -1041,12 +1058,23 @@ export function SessionRunner({ data }: { data: SessionData }) {
             +
           </button>
         </div>
-        {current.defaultIncrementKg > 0 ? (
+        {/* Una sola línea bajo los botones para no empujar "Serie hecha" en 360×640 (D22). */}
+        {current.loadReason || current.defaultIncrementKg > 0 ? (
           <p className="m-0 text-[13px] text-muted-foreground">
-            {`Sube de ${formatKg(current.incrementKg)} en ${formatKg(current.incrementKg)} kg. `}
-            <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("incremento")}>
-              Cambiar
-            </button>
+            {current.loadReason ? (
+              <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("porque")}>
+                ¿Por qué este peso?
+              </button>
+            ) : null}
+            {current.loadReason && current.defaultIncrementKg > 0 ? " · " : null}
+            {current.defaultIncrementKg > 0 ? (
+              <>
+                {`Sube de ${formatKg(current.incrementKg)} en ${formatKg(current.incrementKg)} kg. `}
+                <button type="button" className="font-bold underline underline-offset-2" onClick={() => setSheet("incremento")}>
+                  Cambiar
+                </button>
+              </>
+            ) : null}
           </p>
         ) : null}
         <LightWarning view={current} />
