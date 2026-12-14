@@ -869,9 +869,15 @@
       gap: 8px;
       padding-top: 12px;
     }
-    /* "NIVEL ARRIBA" se queda en etiqueta y kilos; el porqué sigue en "¿Por qué este peso?". */
+    /* "NIVEL ARRIBA" se queda a la vista en etiqueta y kilos; la frase sigue para el lector de
+       pantalla (revisión de seguridad) y en "¿Por qué este peso?". */
     .ss-main .ss-levelup > span {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   .ss-stat-unit {
