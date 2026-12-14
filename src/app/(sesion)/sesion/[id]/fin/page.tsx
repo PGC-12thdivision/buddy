@@ -132,10 +132,15 @@ export default async function FinPage({ params }: PageProps<"/sesion/[id]/fin">)
                   <span className="wz-num" aria-hidden="true">
                     {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span className="min-w-0 font-bold">{w.name}</span>
-                  <span className="wz-num-val flex flex-col items-end gap-1">
+                  {/* El logro va bajo el nombre y el dato puede ir en dos líneas: con los dos a la derecha y
+                      sin partir, el nombre se quedaba en una columna de una palabra por línea a 360 px
+                      (descuadre en móvil, 14/12). */}
+                  <span className="flex min-w-0 flex-col items-start gap-1 py-2">
+                    <span className="font-bold">{w.name}</span>
+                    <span className="wz-tag max-w-full whitespace-normal">{w.title}</span>
+                  </span>
+                  <span className="wz-num-val max-w-[38cqi] whitespace-normal">
                     <b>{w.value}</b>
-                    <span className="wz-tag">{w.title}</span>
                   </span>
                 </li>
               ))}

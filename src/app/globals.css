@@ -855,6 +855,25 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* Pantallas bajas (360×640, iPhone SE): peso, repeticiones, +/− y "Serie hecha" sin scroll (D22).
+     Con la última marca, el texto guía y la botonera, el pie fijo tapaba los +/− (descuadre en móvil,
+     14/12). Se compactan huecos y cifras hasta el mínimo de DESIGN.md §5 (números de 44 px). */
+  @media (max-height: 700px) {
+    .ss-main .ss-stat {
+      padding: 4px 6px 6px;
+    }
+    .ss-main .ss-stat-num {
+      font-size: 44px;
+    }
+    .ss-foot {
+      gap: 8px;
+      padding-top: 12px;
+    }
+    /* "NIVEL ARRIBA" se queda en etiqueta y kilos; el porqué sigue en "¿Por qué este peso?". */
+    .ss-main .ss-levelup > span {
+      display: none;
+    }
+  }
   .ss-stat-unit {
     font-size: 13px;
     color: var(--muted-foreground);
@@ -1330,10 +1349,16 @@
   .ss-setcell-answer {
     white-space: nowrap;
   }
-  /* Última marca bajo "Ahora" y "Pendiente": lo que hizo la última vez en esa serie. */
+  /* Última marca bajo "Ahora" y "Pendiente": lo que hizo la última vez en esa serie. En una línea no
+     cabía en 3 columnas a 360 px y ensanchaba la página (descuadre en móvil, 14/12): "Última:" arriba y
+     la marca, sin partir, debajo. */
   .ss-setcell-last {
     font-size: 12.5px;
     font-weight: 600;
+    line-height: 1.2;
+  }
+  .ss-setcell-last > span {
+    display: inline-block;
     white-space: nowrap;
   }
   @media (max-width: 359px) {
