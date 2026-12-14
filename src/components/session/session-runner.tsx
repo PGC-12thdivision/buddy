@@ -77,7 +77,7 @@ function HowToRow({ view, withText, compact, onOpen }: { view: ExerciseView; wit
 // Series del ejercicio: hechas (se tocan para corregirlas, diseño D8), la de ahora y las pendientes.
 function SetGrid({ rows, noun, onEdit }: { rows: SetRow[]; noun: "Serie" | "Prueba"; onEdit: (id: string) => void }) {
   return (
-    <ol className="ss-setgrid" aria-label={noun === "Serie" ? "Tus series" : "Tus series de prueba"} style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(rows.length, 3), 4)}, 1fr)` }}>
+    <ol className="ss-setgrid" aria-label={noun === "Serie" ? "Tus series" : "Tus series de prueba"} style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(rows.length, 3), 4)}, minmax(0, 1fr))` }}>
       {rows.map((row) => (
         <li key={row.n}>
           {row.state === "hecha" ? (
@@ -94,7 +94,11 @@ function SetGrid({ rows, noun, onEdit }: { rows: SetRow[]; noun: "Serie" | "Prue
             <div className="ss-setcell" data-state={row.state} aria-label={setRowLabel(row, noun)} role="group">
               <span className="ss-setcell-top">{`${noun} ${row.n}`}</span>
               <b>{row.state === "ahora" ? "Ahora" : "Pendiente"}</b>
-              {row.last ? <span className="ss-setcell-last">{`Última: ${formatKg(row.last.weightKg)} kg × ${row.last.reps}`}</span> : null}
+              {row.last ? (
+                <span className="ss-setcell-last">
+                  Última: <span>{`${formatKg(row.last.weightKg)} kg × ${row.last.reps}`}</span>
+                </span>
+              ) : null}
             </div>
           )}
         </li>
@@ -924,7 +928,7 @@ export function SessionRunner({ data }: { data: SessionData }) {
       <>
         {band(tag, true)}
         <div className="wz-stripes" aria-hidden="true" />
-        <main className="wz-pad flex flex-1 flex-col gap-3 py-3" aria-label={`Calibración de ${current.name}`}>
+        <main className="wz-pad ss-main flex flex-1 flex-col gap-3 py-3 [@media(max-height:700px)]:gap-2" aria-label={`Calibración de ${current.name}`}>
           <HowToRow view={current} withText={n === 1} onOpen={() => setSheet("tecnica")} />
           {n === 1 ? (
             <p className="ss-guide">
@@ -972,7 +976,7 @@ export function SessionRunner({ data }: { data: SessionData }) {
           {rest}
           {errorNote}
         </main>
-        <div className="wz-foot wz-pad">
+        <div className="wz-foot wz-pad ss-foot">
           {toastEl}
           {toast ? null : dock}
           <button type="button" className="wz-cta" onClick={() => setAnswer({ key: currentKey, reps: target })} disabled={busy}>
@@ -991,7 +995,7 @@ export function SessionRunner({ data }: { data: SessionData }) {
     <>
       {band(tag, true)}
       <div className="wz-stripes" aria-hidden="true" />
-      <main className="wz-pad flex flex-1 flex-col gap-3 py-3" aria-label={current.name}>
+      <main className="wz-pad ss-main flex flex-1 flex-col gap-3 py-3 [@media(max-height:700px)]:gap-2" aria-label={current.name}>
         {levelUp && current.levelUpFromKg !== null ? (
           <div className="ss-levelup" role="status">
             <div className="ss-levelup-top">
@@ -1085,7 +1089,7 @@ export function SessionRunner({ data }: { data: SessionData }) {
         {rest}
         {errorNote}
       </main>
-      <div className="wz-foot wz-pad">
+      <div className="wz-foot wz-pad ss-foot">
         {toastEl}
         {toast ? null : dock}
         <button type="button" className="wz-cta" onClick={setDone} disabled={busy} aria-busy={busy}>
